@@ -128,6 +128,24 @@ describe("text utilities", () => {
       { type: "insert", value: "Web" },
     ]);
   });
+
+  it("locates edits inside a token and preserves whitespace", () => {
+    expect(diffTextChunks("colour \n", "color\n")).toEqual([
+      { type: "match", value: "colo" },
+      { type: "delete", value: "u" },
+      { type: "match", value: "r" },
+      { type: "delete", value: " " },
+      { type: "match", value: "\n" },
+    ]);
+  });
+
+  it("locates inserted characters without losing the surrounding match", () => {
+    expect(diffTextChunks("ab", "acb")).toEqual([
+      { type: "match", value: "a" },
+      { type: "insert", value: "c" },
+      { type: "match", value: "b" },
+    ]);
+  });
 });
 
 describe("formatters and encoders", () => {

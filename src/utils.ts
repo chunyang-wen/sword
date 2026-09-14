@@ -951,37 +951,94 @@ export interface DiffChunk {
 }
 
 export function diffTextChunks(left: string, right: string): DiffChunk[] {
-  const leftWords = left.match(/\S+|\s+/g) ?? [];
-  const rightWords = right.match(/\S+|\s+/g) ?? [];
-  const table = Array.from({ length: leftWords.length + 1 }, () => Array<number>(rightWords.length + 1).fill(0));
-  for (let i = leftWords.length - 1; i >= 0; i -= 1) {
-    for (let j = rightWords.length - 1; j >= 0; j -= 1) {
-      table[i][j] = leftWords[i] === rightWords[j] ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
+  // Compare code points instead of words. Word-level matching makes a change
+  // such as `colour` -> `color` look like two unrelated words and loses the
+  // exact location of the edit. Myers' shortest-edit-script algorithm keeps
+  // this lossless without allocating an O(n*m) LCS table.
+  const leftCharacters = Array.from(left);
+  const rightCharacters = Array.from(right);
+  const trace: Array<Map<number, number>> = [];
+  const max = leftCharacters.length + rightCharacters.length;
+  let frontier = new Map<number, number>([[1, 0]]);
+
+  for (let distance = 0; distance <= max; distance += 1) {
+    trace.push(new Map(frontier));
+    for (let diagonal = -distance; diagonal <= distance; diagonal += 2) {
+      const down = frontier.get(diagonal + 1) ?? -1;
+      const right = frontier.get(diagonal - 1) ?? -1;
+      let x = diagonal === -distance || (diagonal !== distance && right < down) ? down : right + 1;
+      let y = x - diagonal;
+
+      while (x < leftCharacters.length && y < rightCharacters.length && leftCharacters[x] === rightCharacters[y]) {
+        x += 1;
+        y += 1;
+      }
+      frontier.set(diagonal, x);
+
+      if (x >= leftCharacters.length && y >= rightCharacters.length) {
+        return mergeDiffChunks(reconstructDiff(leftCharacters, rightCharacters, trace));
+      }
     }
   }
+
+  return [];
+}
+
+function reconstructDiff(left: string[], right: string[], trace: Array<Map<number, number>>): DiffChunk[] {
   const chunks: DiffChunk[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < leftWords.length && j < rightWords.length) {
-    if (leftWords[i] === rightWords[j]) {
-      chunks.push({ type: "match", value: leftWords[i] });
-      i += 1;
-      j += 1;
-    } else if (table[i + 1][j] >= table[i][j + 1]) {
-      chunks.push({ type: "delete", value: leftWords[i] });
-      i += 1;
+  let x = left.length;
+  let y = right.length;
+
+  for (let distance = trace.length - 1; distance > 0; distance -= 1) {
+    const frontier = trace[distance];
+    const diagonal = x - y;
+    const down = frontier.get(diagonal + 1) ?? -1;
+    const rightStep = frontier.get(diagonal - 1) ?? -1;
+    const previousDiagonal = diagonal === -distance || (diagonal !== distance && rightStep < down)
+      ? diagonal + 1
+      : diagonal - 1;
+    const previousX = frontier.get(previousDiagonal) ?? 0;
+    const previousY = previousX - previousDiagonal;
+
+    while (x > previousX && y > previousY) {
+      chunks.push({ type: "match", value: left[x - 1] });
+      x -= 1;
+      y -= 1;
+    }
+
+    if (x === previousX) {
+      chunks.push({ type: "insert", value: right[y - 1] });
+      y -= 1;
     } else {
-      chunks.push({ type: "insert", value: rightWords[j] });
-      j += 1;
+      chunks.push({ type: "delete", value: left[x - 1] });
+      x -= 1;
     }
   }
-  while (i < leftWords.length) {
-    chunks.push({ type: "delete", value: leftWords[i++] });
+
+  while (x > 0 && y > 0) {
+    chunks.push({ type: "match", value: left[x - 1] });
+    x -= 1;
+    y -= 1;
   }
-  while (j < rightWords.length) {
-    chunks.push({ type: "insert", value: rightWords[j++] });
+  while (x > 0) {
+    chunks.push({ type: "delete", value: left[x - 1] });
+    x -= 1;
   }
-  return chunks;
+  while (y > 0) {
+    chunks.push({ type: "insert", value: right[y - 1] });
+    y -= 1;
+  }
+
+  return chunks.reverse();
+}
+
+function mergeDiffChunks(chunks: DiffChunk[]): DiffChunk[] {
+  return chunks.reduce<DiffChunk[]>((merged, chunk) => {
+    const previous = merged[merged.length - 1];
+    if (previous?.type === chunk.type) previous.value += chunk.value;
+    else merged.push({ ...chunk });
+    return merged;
+  }, []);
 }
 
 export function diffText(left: string, right: string): string {

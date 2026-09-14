@@ -1308,29 +1308,41 @@ input[type="checkbox"]:focus-visible { outline: 0; box-shadow: var(--focus); }
 }
 
 /* Text Diff Custom Inline Highlights */
+.text-diff-grid { align-items: stretch; }
+.text-diff-grid > .field,
+.text-diff-grid > .output-block { min-width: 0; }
+.diff-output-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.diff-legend { display: inline-flex; gap: 8px; color: var(--muted); font-family: var(--font-mono); font-size: 0.68rem; font-weight: 600; text-transform: none; letter-spacing: 0; }
+.diff-legend-item { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.diff-legend-item b { font-size: 0.9rem; line-height: 1; }
+.diff-legend-delete b { color: var(--danger); }
+.diff-legend-insert b { color: var(--primary-strong); }
 .diff-output-pre {
   white-space: pre-wrap !important;
-  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
+  word-break: normal !important;
 }
 
 .diff-chunk-delete {
   background-color: var(--danger-tonal);
   color: var(--danger);
   text-decoration: line-through;
-  border-radius: 4px;
-  padding: 1px 4px;
-  margin: 0 1px;
-  display: inline-block;
+  border-radius: 3px;
 }
 
 .diff-chunk-insert {
   background-color: var(--primary-tonal);
   color: var(--primary-strong);
-  border-radius: 4px;
-  padding: 1px 4px;
-  margin: 0 1px;
+  border-radius: 3px;
   font-weight: 500;
+}
+
+.diff-marker {
   display: inline-block;
+  width: 1ch;
+  margin-right: 0.15ch;
+  font-weight: 800;
+  text-decoration: none;
 }
 
 .diff-chunk-match {

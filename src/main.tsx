@@ -1353,7 +1353,13 @@ function DiffOutput({ left, right, chunks }: { left: string; right: string; chun
   return (
     <div className="output-block">
       <div className="output-bar">
-        <span>Difference</span>
+        <div className="diff-output-title">
+          <span>Difference</span>
+          <span className="diff-legend" aria-label="Diff legend">
+            <span className="diff-legend-item diff-legend-delete"><b>−</b> removed</span>
+            <span className="diff-legend-item diff-legend-insert"><b>+</b> added</span>
+          </span>
+        </div>
         <CopyButton value={diffString} />
       </div>
       <pre className="diff-output-pre">
@@ -1361,6 +1367,7 @@ function DiffOutput({ left, right, chunks }: { left: string; right: string; chun
           if (chunk.type === "delete") {
             return (
               <span key={index} className="diff-chunk-delete">
+                <span className="diff-marker" aria-hidden="true">−</span>
                 {chunk.value}
               </span>
             );
@@ -1368,6 +1375,7 @@ function DiffOutput({ left, right, chunks }: { left: string; right: string; chun
           if (chunk.type === "insert") {
             return (
               <span key={index} className="diff-chunk-insert">
+                <span className="diff-marker" aria-hidden="true">+</span>
                 {chunk.value}
               </span>
             );
@@ -1389,7 +1397,7 @@ function TextDiffTool() {
   const chunks = useMemo(() => diffTextChunks(left, right), [left, right]);
   
   return (
-    <div className="tool-grid three">
+    <div className="tool-grid three text-diff-grid">
       <TextArea label="Left" value={left} setValue={setLeft} />
       <TextArea label="Right" value={right} setValue={setRight} />
       <DiffOutput left={left} right={right} chunks={chunks} />
