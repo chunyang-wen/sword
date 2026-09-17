@@ -256,10 +256,10 @@ function App() {
               </span>
             </a>
             <div className="mobile-header-actions">
-              <LanguageToggle compact />
               <ThemeToggle theme={theme} setTheme={setTheme} compact />
             </div>
           </div>
+          <LanguageDropdown />
           <label className="search-box">
             <Search size={16} />
             <input
@@ -283,10 +283,7 @@ function App() {
             ))}
           </nav>
           <div className="sidebar-footer">
-            <div className="footer-controls">
-              <LanguageToggle />
-              <ThemeToggle theme={theme} setTheme={setTheme} />
-            </div>
+            <ThemeToggle theme={theme} setTheme={setTheme} />
             <a href="https://github.com/chunyang-wen/sword" target="_blank" rel="noreferrer">
               <Github size={16} /> {t("common.source")}
             </a>
@@ -303,25 +300,23 @@ function App() {
   );
 }
 
-function LanguageToggle({ compact = false }: { compact?: boolean }) {
+function LanguageDropdown() {
   const { locale, setLocale, t } = useI18n();
   return (
-    <div className={`segmented language-toggle ${compact ? "compact" : ""}`} aria-label={t("common.language")}>
-      {!compact && (
-        <span className="toggle-icon-label" title={t("common.language")}>
-          <Globe size={14} />
-        </span>
-      )}
-      {SUPPORTED_LOCALES.map((item) => (
-        <button
-          key={item.code}
-          className={locale === item.code ? "selected" : ""}
-          onClick={() => setLocale(item.code)}
-          title={item.englishLabel}
-        >
-          {compact ? (item.code === "zh-CN" ? "中" : "EN") : item.label}
-        </button>
-      ))}
+    <div className="sidebar-language-dropdown">
+      <Select
+        size="middle"
+        value={locale}
+        onChange={(val) => setLocale(val as Locale)}
+        prefix={<Globe size={15} className="language-globe-icon" />}
+        aria-label={t("common.language")}
+        className="language-select ant-control"
+        options={SUPPORTED_LOCALES.map((item) => ({
+          value: item.code,
+          label: item.label,
+        }))}
+        popupMatchSelectWidth={false}
+      />
     </div>
   );
 }
