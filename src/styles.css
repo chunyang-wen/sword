@@ -305,6 +305,31 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   border-top: 1px solid var(--border);
 }
 
+.footer-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.language-toggle .toggle-icon-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px 0 8px;
+  color: var(--muted);
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.mobile-header-actions {
+  display: none;
+}
+
 .sidebar-footer a {
   display: inline-flex;
   align-items: center;
@@ -1263,6 +1288,30 @@ input[type="checkbox"]:focus-visible { outline: 0; box-shadow: var(--focus); }
     gap: 12px;
     background: color-mix(in srgb, var(--shell) 94%, transparent);
   }
+  .sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mobile-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mobile-header-actions .segmented {
+    width: auto;
+    padding: 2px 4px;
+    gap: 2px;
+  }
+  .mobile-header-actions .segmented button {
+    min-height: 28px;
+    padding: 2px 6px;
+    font-size: 0.75rem;
+  }
+  .mobile-header-actions .language-toggle .toggle-icon-label {
+    display: none;
+  }
   .brand { padding: 4px; grid-template-columns: 38px minmax(0, 1fr); }
   .brand-mark { width: 38px; height: 38px; font-size: 1rem; }
   .search-box { margin: 0; padding: 9px 10px; }
@@ -1312,6 +1361,9 @@ input[type="checkbox"]:focus-visible { outline: 0; box-shadow: var(--focus); }
 .text-diff-grid > .field,
 .text-diff-grid > .output-block { min-width: 0; }
 .diff-output-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.diff-status { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+.diff-status-same { color: var(--primary-strong); }
+.diff-status-changed { color: var(--danger); }
 .diff-legend { display: inline-flex; gap: 8px; color: var(--muted); font-family: var(--font-mono); font-size: 0.68rem; font-weight: 600; text-transform: none; letter-spacing: 0; }
 .diff-legend-item { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .diff-legend-item b { font-size: 0.9rem; line-height: 1; }

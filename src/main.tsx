@@ -33,6 +33,7 @@ import jsQR from "jsqr";
 import "antd/dist/reset.css";
 import "./styles.css";
 import { categories, toolById, tools, type ToolCategoryId, type ToolDefinition } from "./tools";
+import { I18nProvider, useI18n, SUPPORTED_LOCALES, type Locale } from "./i18n";
 import {
   asciiToHex,
   backslashEscape,
@@ -197,6 +198,7 @@ function App() {
   const resolvedTheme: ResolvedTheme = theme === "system" ? (prefersDark ? "dark" : "light") : theme;
   const selectedId = hash.match(/^#\/tools\/([^/]+)/)?.[1] ?? "home";
   const selectedTool = selectedId === "home" ? undefined : toolById.get(selectedId);
+  const { t, getToolTranslation, getCategoryTranslation, currentLocaleInfo } = useI18n();
 
   useEffect(() => {
     localStorage.setItem("theme", theme);
@@ -206,16 +208,34 @@ function App() {
 
   const grouped = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    const filtered = normalized ? tools.filter((tool) => `${tool.title} ${tool.subtitle}`.toLowerCase().includes(normalized)) : tools;
-    return Object.keys(categories).map((category) => ({
-      id: category as ToolCategoryId,
-      title: categories[category as ToolCategoryId],
-      tools: filtered.filter((tool) => tool.category === category),
-    })).filter((category) => category.tools.length);
-  }, [query]);
+    const filtered = normalized
+      ? tools.filter((tool) => {
+          const enTitle = tool.title.toLowerCase();
+          const enSubtitle = tool.subtitle.toLowerCase();
+          const loc = getToolTranslation(tool.id);
+          const locTitle = loc.title.toLowerCase();
+          const locSubtitle = loc.subtitle.toLowerCase();
+          return (
+            enTitle.includes(normalized) ||
+            enSubtitle.includes(normalized) ||
+            locTitle.includes(normalized) ||
+            locSubtitle.includes(normalized) ||
+            tool.id.toLowerCase().includes(normalized)
+          );
+        })
+      : tools;
+    return (Object.keys(categories) as ToolCategoryId[])
+      .map((category) => ({
+        id: category,
+        title: getCategoryTranslation(category),
+        tools: filtered.filter((tool) => tool.category === category),
+      }))
+      .filter((category) => category.tools.length);
+  }, [query, getToolTranslation, getCategoryTranslation]);
 
   return (
     <ConfigProvider
+      locale={currentLocaleInfo.antdLocale}
       theme={{
         algorithm: resolvedTheme === "dark" ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
         token: {
@@ -226,98 +246,171 @@ function App() {
       }}
     >
       <div className="app-shell">
-      <aside className="sidebar">
-        <a className="brand" href="#/">
-          <span className="brand-mark">D</span>
-          <span>
-            <strong>DevUtils Web</strong>
-            <small>Local-first toolbox</small>
-          </span>
-        </a>
-        <label className="search-box">
-          <Search size={16} />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search tools" />
-        </label>
-        <nav className="nav-list">
-          {grouped.map((category) => (
-            <section key={category.id}>
-              <h2>{category.title}</h2>
-              {category.tools.map((tool) => (
-                <a key={tool.id} className={selectedTool?.id === tool.id ? "active" : ""} href={tool.route}>
-                  <tool.icon size={17} />
-                  <span>{tool.title}</span>
-                  {tool.status !== "ready" && <em>{tool.status}</em>}
-                </a>
-              ))}
-            </section>
-          ))}
-        </nav>
-        <div className="sidebar-footer">
-          <ThemeToggle theme={theme} setTheme={setTheme} />
-          <a href="https://github.com/chunyang-wen/sword" target="_blank" rel="noreferrer"><Github size={16} /> Source</a>
-          <a href="https://x.com/ChunyangWen" target="_blank" rel="noreferrer"><Twitter size={16} /> Twitter</a>
-        </div>
-      </aside>
-      <main className="workspace">
-        {selectedTool ? <ToolPage tool={selectedTool} /> : <HomePage />}
-      </main>
+        <aside className="sidebar">
+          <div className="sidebar-header">
+            <a className="brand" href="#/">
+              <span className="brand-mark">D</span>
+              <span>
+                <strong>DevUtils Web</strong>
+                <small>{t("nav.brandSubtitle")}</small>
+              </span>
+            </a>
+            <div className="mobile-header-actions">
+              <LanguageToggle compact />
+              <ThemeToggle theme={theme} setTheme={setTheme} compact />
+            </div>
+          </div>
+          <label className="search-box">
+            <Search size={16} />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t("common.searchPlaceholder")}
+            />
+          </label>
+          <nav className="nav-list">
+            {grouped.map((category) => (
+              <section key={category.id}>
+                <h2>{category.title}</h2>
+                {category.tools.map((tool) => (
+                  <a key={tool.id} className={selectedTool?.id === tool.id ? "active" : ""} href={tool.route}>
+                    <tool.icon size={17} />
+                    <span>{getToolTranslation(tool.id).title}</span>
+                    {tool.status !== "ready" && <em>{tool.status}</em>}
+                  </a>
+                ))}
+              </section>
+            ))}
+          </nav>
+          <div className="sidebar-footer">
+            <div className="footer-controls">
+              <LanguageToggle />
+              <ThemeToggle theme={theme} setTheme={setTheme} />
+            </div>
+            <a href="https://github.com/chunyang-wen/sword" target="_blank" rel="noreferrer">
+              <Github size={16} /> {t("common.source")}
+            </a>
+            <a href="https://x.com/ChunyangWen" target="_blank" rel="noreferrer">
+              <Twitter size={16} /> {t("common.twitter")}
+            </a>
+          </div>
+        </aside>
+        <main className="workspace">
+          {selectedTool ? <ToolPage tool={selectedTool} /> : <HomePage />}
+        </main>
       </div>
     </ConfigProvider>
   );
 }
 
-function ThemeToggle({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme) => void }) {
+function LanguageToggle({ compact = false }: { compact?: boolean }) {
+  const { locale, setLocale, t } = useI18n();
   return (
-    <div className="segmented" aria-label="Theme">
-      <button className={theme === "system" ? "selected" : ""} onClick={() => setTheme("system")}>Auto</button>
-      <button className={theme === "light" ? "selected" : ""} onClick={() => setTheme("light")}><Sun size={14} /></button>
-      <button className={theme === "dark" ? "selected" : ""} onClick={() => setTheme("dark")}><Moon size={14} /></button>
+    <div className={`segmented language-toggle ${compact ? "compact" : ""}`} aria-label={t("common.language")}>
+      {!compact && (
+        <span className="toggle-icon-label" title={t("common.language")}>
+          <Globe size={14} />
+        </span>
+      )}
+      {SUPPORTED_LOCALES.map((item) => (
+        <button
+          key={item.code}
+          className={locale === item.code ? "selected" : ""}
+          onClick={() => setLocale(item.code)}
+          title={item.englishLabel}
+        >
+          {compact ? (item.code === "zh-CN" ? "中" : "EN") : item.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ThemeToggle({
+  theme,
+  setTheme,
+  compact = false,
+}: {
+  theme: Theme;
+  setTheme: (theme: Theme) => void;
+  compact?: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className={`segmented theme-toggle ${compact ? "compact" : ""}`} aria-label={t("common.theme")}>
+      {!compact && (
+        <button className={theme === "system" ? "selected" : ""} onClick={() => setTheme("system")}>
+          {t("common.auto")}
+        </button>
+      )}
+      <button
+        className={theme === "light" ? "selected" : ""}
+        onClick={() => setTheme("light")}
+        title={t("common.light")}
+      >
+        <Sun size={14} />
+      </button>
+      <button
+        className={theme === "dark" ? "selected" : ""}
+        onClick={() => setTheme("dark")}
+        title={t("common.dark")}
+      >
+        <Moon size={14} />
+      </button>
     </div>
   );
 }
 
 function HomePage() {
+  const { t, getToolTranslation, getCategoryTranslation } = useI18n();
   const totalTools = tools.length;
-  const categoryList = Object.entries(categories) as Array<[ToolCategoryId, string]>;
+  const categoryList = Object.keys(categories) as ToolCategoryId[];
   return (
     <div className="home">
       <div className="hero-panel">
-        <div className="hero-kicker">Developer Workbench</div>
-        <h1>Local-first utilities for the daily engineering loop.</h1>
-        <p>Format payloads, transform text, decode tokens, generate secrets, and inspect web data without sending inputs to an app server.</p>
+        <div className="hero-kicker">{t("home.heroKicker")}</div>
+        <h1>{t("home.heroTitle")}</h1>
+        <p>{t("home.heroDesc")}</p>
         <div className="hero-meta">
-          <span>{totalTools} tools</span>
-          <span>{categoryList.length} categories</span>
-          <span>Browser resident</span>
-          <a href="https://x.com/ChunyangWen" target="_blank" rel="noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'inherit', textDecoration: 'none' }}><Twitter size={14} /> @ChunyangWen</a>
+          <span>{t("home.toolsCount", { count: totalTools })}</span>
+          <span>{t("home.categoriesCount", { count: categoryList.length })}</span>
+          <span>{t("home.browserResident")}</span>
+          <a
+            href="https://x.com/ChunyangWen"
+            target="_blank"
+            rel="noreferrer"
+            style={{ display: "flex", alignItems: "center", gap: "4px", color: "inherit", textDecoration: "none" }}
+          >
+            <Twitter size={14} /> @ChunyangWen
+          </a>
         </div>
       </div>
-      <div className="category-strip" aria-label="Tool categories">
-        {categoryList.map(([id, title]) => (
+      <div className="category-strip" aria-label={t("home.categoriesCount", { count: categoryList.length })}>
+        {categoryList.map((id) => (
           <a key={id} href={`#${id}`} className="category-chip">
-            <span>{title}</span>
+            <span>{getCategoryTranslation(id)}</span>
             <strong>{tools.filter((tool) => tool.category === id).length}</strong>
           </a>
         ))}
       </div>
       <div className="privacy-strip">
         <Check size={18} />
-        <span>Local-first by default. DNS Lookup is the only ready tool that calls an external API, and it uses explicit DNS-over-HTTPS.</span>
+        <span>{t("home.privacyStrip")}</span>
       </div>
-      {categoryList.map(([id, title]) => {
+      {categoryList.map((id) => {
         const categoryTools = tools.filter((tool) => tool.category === id);
         return (
           <section className="tool-section" id={id} key={id}>
             <div className="section-heading">
-              <h2>{title}</h2>
-              <span>{categoryTools.length} tools</span>
+              <h2>{getCategoryTranslation(id)}</h2>
+              <span>{t("home.categoryToolsCount", { count: categoryTools.length })}</span>
             </div>
             <div className="home-grid">
               {categoryTools.map((tool) => (
                 <a href={tool.route} className="tool-card" key={tool.id}>
                   <tool.icon size={22} />
-                  <strong>{tool.title}</strong>
-                  <span>{tool.subtitle}</span>
+                  <strong>{getToolTranslation(tool.id).title}</strong>
+                  <span>{getToolTranslation(tool.id).subtitle}</span>
                 </a>
               ))}
             </div>
@@ -329,12 +422,14 @@ function HomePage() {
 }
 
 function ToolPage({ tool }: { tool: ToolDefinition }) {
+  const { getToolTranslation } = useI18n();
+  const trans = getToolTranslation(tool.id);
   return (
     <section className="tool-page">
       <header className="tool-header">
         <div>
-          <h1>{tool.title}</h1>
-          <p>{tool.subtitle}</p>
+          <h1>{trans.title}</h1>
+          <p>{trans.subtitle}</p>
         </div>
         <tool.icon size={28} />
       </header>
@@ -388,13 +483,14 @@ function ToolSwitch({ id }: { id: string }) {
 }
 
 function CopyButton({ value }: { value: string }) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   return (
     <button className="icon-button" onClick={async () => {
       await navigator.clipboard.writeText(value);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1200);
-    }} disabled={!value} title="Copy">
+    }} disabled={!value} title={copied ? t("common.copied") : t("common.copy")}>
       {copied ? <Check size={16} /> : <Clipboard size={16} />}
     </button>
   );
@@ -474,12 +570,14 @@ function Stepper({ label, value, onChange, min = 1, max = 100 }: StepperProps) {
   );
 }
 
-function Output({ result, label = "Output" }: { result: Result<string>; label?: string }) {
+function Output({ result, label }: { result: Result<string>; label?: string }) {
+  const { t } = useI18n();
+  const displayLabel = label ?? t("common.output");
   const value = result.ok ? result.value : "";
   return (
     <div className="output-block">
       <div className="output-bar">
-        <span>{label}</span>
+        <span>{displayLabel}</span>
         <CopyButton value={value} />
       </div>
       {result.ok ? <pre>{value}</pre> : <div className="error">{result.error}</div>}
@@ -488,6 +586,7 @@ function Output({ result, label = "Output" }: { result: Result<string>; label?: 
 }
 
 function SingleTransform({ sample, transform }: { sample: string; transform: (input: string) => Result<string> }) {
+  const { t } = useI18n();
   const [input, setInput] = useState(sample);
   useEffect(() => {
     setInput(sample);
@@ -495,7 +594,7 @@ function SingleTransform({ sample, transform }: { sample: string; transform: (in
   const result = useMemo(() => transform(input), [input, transform]);
   return (
     <div className="tool-grid two">
-      <TextArea label="Input" value={input} setValue={setInput} />
+      <TextArea label={t("common.input")} value={input} setValue={setInput} />
       <Output result={result} />
     </div>
   );
@@ -570,23 +669,29 @@ function CertificateTool() {
 }
 
 function DualTransform({ titleA, titleB, sample, toB, toA }: { titleA: string; titleB: string; sample: string; toB: (input: string) => Result<string>; toA: (input: string) => Result<string> }) {
+  const { t } = useI18n();
   const [left, setLeft] = useState(sample);
   const [right, setRight] = useState("");
   return (
     <div className="tool-grid two">
       <div>
         <TextArea label={titleA} value={left} setValue={setLeft} />
-        <button className="primary-action" onClick={() => { const result = toB(left); if (result.ok) setRight(result.value); }}>Convert to {titleB}</button>
+        <button className="primary-action" onClick={() => { const result = toB(left); if (result.ok) setRight(result.value); }}>
+          {t("common.convertTo", { target: titleB })}
+        </button>
       </div>
       <div>
         <TextArea label={titleB} value={right} setValue={setRight} />
-        <button className="primary-action" onClick={() => { const result = toA(right); if (result.ok) setLeft(result.value); }}>Convert to {titleA}</button>
+        <button className="primary-action" onClick={() => { const result = toA(right); if (result.ok) setLeft(result.value); }}>
+          {t("common.convertTo", { target: titleA })}
+        </button>
       </div>
     </div>
   );
 }
 
 function EncodeDecodeTool({ encode, decode, sample }: { encode: (input: string) => string; decode: (input: string) => Result<string>; sample: string }) {
+  const { t } = useI18n();
   const [mode, setMode] = useState<"encode" | "decode">("encode");
   const [encodeInput, setEncodeInput] = useState(sample);
   const [decodeInput, setDecodeInput] = useState(() => encode(sample));
@@ -623,11 +728,11 @@ function EncodeDecodeTool({ encode, decode, sample }: { encode: (input: string) 
   return (
     <>
       <div className="segmented wide">
-        <button className={mode === "encode" ? "selected" : ""} onClick={() => handleModeChange("encode")}>Encode</button>
-        <button className={mode === "decode" ? "selected" : ""} onClick={() => handleModeChange("decode")}>Decode</button>
+        <button className={mode === "encode" ? "selected" : ""} onClick={() => handleModeChange("encode")}>{t("common.encode")}</button>
+        <button className={mode === "decode" ? "selected" : ""} onClick={() => handleModeChange("decode")}>{t("common.decode")}</button>
       </div>
       <div className="tool-grid two">
-        <TextArea label="Input" value={input} setValue={setInput} />
+        <TextArea label={t("common.input")} value={input} setValue={setInput} />
         <Output result={result} />
       </div>
     </>
@@ -1349,15 +1454,20 @@ function RegexTool() {
 }
 
 function DiffOutput({ left, right, chunks }: { left: string; right: string; chunks: DiffChunk[] }) {
+  const { t } = useI18n();
   const diffString = useMemo(() => diffText(left, right), [left, right]);
+  const hasChanges = chunks.some((chunk) => chunk.type !== "match");
   return (
     <div className="output-block">
       <div className="output-bar">
         <div className="diff-output-title">
-          <span>Difference</span>
+          <span>{hasChanges ? t("toolDetails.diff.changed") : t("toolDetails.diff.identical")}</span>
+          <span className={`diff-status ${hasChanges ? "diff-status-changed" : "diff-status-same"}`} aria-live="polite">
+            {hasChanges ? t("toolDetails.diff.differencesFound") : t("toolDetails.diff.noDifferences")}
+          </span>
           <span className="diff-legend" aria-label="Diff legend">
-            <span className="diff-legend-item diff-legend-delete"><b>−</b> removed</span>
-            <span className="diff-legend-item diff-legend-insert"><b>+</b> added</span>
+            <span className="diff-legend-item diff-legend-delete"><b>−</b> {t("toolDetails.diff.legendDelete")}</span>
+            <span className="diff-legend-item diff-legend-insert"><b>+</b> {t("toolDetails.diff.legendInsert")}</span>
           </span>
         </div>
         <CopyButton value={diffString} />
@@ -1392,14 +1502,15 @@ function DiffOutput({ left, right, chunks }: { left: string; right: string; chun
 }
 
 function TextDiffTool() {
+  const { t } = useI18n();
   const [left, setLeft] = useState("DevUtils for macOS");
   const [right, setRight] = useState("DevUtils for Web");
   const chunks = useMemo(() => diffTextChunks(left, right), [left, right]);
   
   return (
     <div className="tool-grid three text-diff-grid">
-      <TextArea label="Left" value={left} setValue={setLeft} />
-      <TextArea label="Right" value={right} setValue={setRight} />
+      <TextArea label={t("toolDetails.diff.originalText")} value={left} setValue={setLeft} />
+      <TextArea label={t("toolDetails.diff.changedText")} value={right} setValue={setRight} />
       <DiffOutput left={left} right={right} chunks={chunks} />
     </div>
   );
@@ -2355,6 +2466,7 @@ function AsyncButtonTool({ label, run }: { label: string; run: () => Promise<Res
 }
 
 function DnsTool() {
+  const { t } = useI18n();
   const [name, setName] = useState("example.com");
   const [type, setType] = useState("A");
   const [result, setResult] = useState<Result<string>>({ ok: true, value: "" });
@@ -2362,15 +2474,15 @@ function DnsTool() {
     <div className="tool-grid two">
       <div className="options-block">
         <div className="field-header">
-          <span>Configuration</span>
+          <span>{t("common.configuration")}</span>
         </div>
         <div className="options-container">
           <label className="field">
-            <span>Hostname</span>
+            <span>{t("toolDetails.dns.hostname")}</span>
             <input value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <label className="field">
-            <span>Record Type</span>
+            <span>{t("toolDetails.dns.recordType")}</span>
             <Select
               className="ant-control"
               size="large"
@@ -2379,7 +2491,9 @@ function DnsTool() {
               options={dnsRecordOptions}
             />
           </label>
-          <button className="primary-action" onClick={() => dnsLookup(name, type).then(setResult).catch((error) => setResult({ ok: false, error: String(error) }))}>Lookup with Cloudflare DoH</button>
+          <button className="primary-action" onClick={() => dnsLookup(name, type).then(setResult).catch((error) => setResult({ ok: false, error: String(error) }))}>
+            {t("toolDetails.dns.lookupButton")}
+          </button>
         </div>
       </div>
       <Output result={result} />
@@ -2388,6 +2502,7 @@ function DnsTool() {
 }
 
 function QrTool() {
+  const { t } = useI18n();
   const [mode, setMode] = useState<"encode" | "decode">("encode");
   const [input, setInput] = useState("https://github.com/chunyang-wen/sword");
   const [dataUrl, setDataUrl] = useState("");
@@ -2414,24 +2529,33 @@ function QrTool() {
     if (!context) return;
     context.drawImage(image, 0, 0);
     const data = context.getImageData(0, 0, canvas.width, canvas.height);
-    setDecoded(jsQR(data.data, data.width, data.height)?.data || "No QR code found.");
+    setDecoded(jsQR(data.data, data.width, data.height)?.data || t("toolDetails.qr.noQrFound"));
   }
 
   return (
     <>
       <div className="segmented wide qr-mode-toggle">
-        <button className={mode === "encode" ? "selected" : ""} onClick={() => setMode("encode")}>Generate</button>
-        <button className={mode === "decode" ? "selected" : ""} onClick={() => setMode("decode")}>Scan</button>
+        <button className={mode === "encode" ? "selected" : ""} onClick={() => setMode("encode")}>
+          {t("toolDetails.qr.modeGenerate")}
+        </button>
+        <button className={mode === "decode" ? "selected" : ""} onClick={() => setMode("decode")}>
+          {t("toolDetails.qr.modeScan")}
+        </button>
       </div>
       
       {mode === "encode" ? (
         <div className="tool-grid two">
-          <TextArea label="Text to Encode" value={input} setValue={setInput} placeholder="Enter text or URL to generate QR code..." />
+          <TextArea
+            label={t("toolDetails.qr.textToEncode")}
+            value={input}
+            setValue={setInput}
+            placeholder={t("toolDetails.qr.textPlaceholder")}
+          />
           <div className="output-block">
             <div className="output-bar">
-              <span>QR Code Output</span>
+              <span>{t("toolDetails.qr.qrOutput")}</span>
               {dataUrl && (
-                <a className="icon-button" href={dataUrl} download="qr-code.png" title="Download QR Code">
+                <a className="icon-button" href={dataUrl} download="qr-code.png" title={t("toolDetails.qr.downloadTitle")}>
                   <Download size={16} />
                 </a>
               )}
@@ -2440,7 +2564,7 @@ function QrTool() {
               {dataUrl ? (
                 <img className="qr-preview-main" src={dataUrl} alt="Generated QR code" />
               ) : (
-                <span className="qr-placeholder-text">Enter text to generate preview</span>
+                <span className="qr-placeholder-text">{t("toolDetails.qr.enterTextForPreview")}</span>
               )}
             </div>
           </div>
@@ -2449,7 +2573,7 @@ function QrTool() {
         <div className="tool-grid two">
           <div className="field">
             <div className="field-header">
-              <span>QR Code Image</span>
+              <span>{t("toolDetails.qr.uploadZoneTitle")}</span>
             </div>
             <div className="qr-upload-zone">
               <input
@@ -2461,8 +2585,8 @@ function QrTool() {
               />
               <label htmlFor="qr-file-input" className="qr-upload-label">
                 <Upload size={38} className="upload-icon" />
-                <strong>Upload QR Code Image</strong>
-                <span>Drag and drop or click to browse</span>
+                <strong>{t("toolDetails.qr.uploadZoneTitle")}</strong>
+                <span>{t("toolDetails.qr.uploadZoneSubtitle")}</span>
                 {fileName && <em className="file-name-tag">{fileName}</em>}
               </label>
             </div>
@@ -2475,13 +2599,14 @@ function QrTool() {
 }
 
 function HttpStatusTool() {
+  const { t } = useI18n();
   const [query, setQuery] = useState("");
   const rows = httpStatuses.filter(([code, title]) => `${code} ${title}`.toLowerCase().includes(query.toLowerCase()));
   return (
     <div>
       <div className="search-box-wide">
         <Search size={18} />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter status codes..." />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("toolDetails.statusCodes.filterPlaceholder")} />
       </div>
       <div className="status-grid">
         {rows.map(([code, title]) => (
@@ -2846,6 +2971,7 @@ function BasicInfoTool() {
 }
 
 function IpLookupTool() {
+  const { t } = useI18n();
   const [ipInput, setIpInput] = useState("");
   const [ipData, setIpData] = useState<any>(null);
   const [loading, setLoading] = useState(false);
@@ -2959,13 +3085,13 @@ function IpLookupTool() {
   };
 
   const ipRows = ipData ? [
-    { label: "IP Address", value: ipData.ip || "N/A" },
-    { label: "Location", value: [ipData.city, ipData.region, ipData.country].filter(Boolean).join(", ") || "N/A" },
-    { label: "ISP / Organization", value: ipData.org || "N/A" },
-    { label: "ASN", value: ipData.asn || "N/A" },
-    { label: "Postal Code", value: ipData.postal || "N/A" },
-    { label: "Coordinates", value: ipData.lat && ipData.lon ? `${ipData.lat}, ${ipData.lon}` : "N/A" },
-    { label: "Timezone", value: ipData.timezone || "N/A" },
+    { label: t("toolDetails.basicInfo.ipAddress"), value: ipData.ip || "N/A" },
+    { label: t("toolDetails.basicInfo.location"), value: [ipData.city, ipData.region, ipData.country].filter(Boolean).join(", ") || "N/A" },
+    { label: t("toolDetails.basicInfo.ispOrg"), value: ipData.org || "N/A" },
+    { label: t("toolDetails.basicInfo.asn"), value: ipData.asn || "N/A" },
+    { label: t("toolDetails.basicInfo.postalCode"), value: ipData.postal || "N/A" },
+    { label: t("toolDetails.basicInfo.coordinates"), value: ipData.lat && ipData.lon ? `${ipData.lat}, ${ipData.lon}` : "N/A" },
+    { label: t("toolDetails.basicInfo.timezone"), value: ipData.timezone || "N/A" },
   ] : [];
 
   return (
@@ -2973,18 +3099,18 @@ function IpLookupTool() {
       <div className="controls-panel horizontal">
         <form onSubmit={handleSubmit} style={{ display: "flex", gap: 12, width: "100%", alignItems: "flex-end" }}>
           <label className="field wide-field" style={{ margin: 0 }}>
-            <span>IP Address</span>
+            <span>{t("toolDetails.ipLookup.ipInputLabel")}</span>
             <input
               value={ipInput}
               onChange={(e) => setIpInput(e.target.value)}
-              placeholder="e.g. 8.8.8.8, 2606:4700:4700::1111, or leave empty for your current IP"
+              placeholder={t("toolDetails.ipLookup.ipPlaceholder")}
             />
           </label>
           <button type="submit" className="primary-action flush" disabled={loading} style={{ height: 44, margin: 0 }}>
-            {loading ? "Searching..." : "Lookup IP"}
+            {loading ? t("toolDetails.ipLookup.searching") : t("toolDetails.ipLookup.lookupButton")}
           </button>
           {ipData && (
-            <button type="button" className="icon-button" onClick={copyAll} title="Copy result to clipboard" style={{ height: 44, width: 44, borderRadius: 8 }}>
+            <button type="button" className="icon-button" onClick={copyAll} title={t("toolDetails.basicInfo.copyAll")} style={{ height: 44, width: 44, borderRadius: 8 }}>
               {copiedKey === "all" ? <Check size={18} /> : <Clipboard size={18} />}
             </button>
           )}
@@ -2995,8 +3121,8 @@ function IpLookupTool() {
 
       {geoBlocked && (
         <div className="notice" style={{ marginTop: 0, marginBottom: 16 }}>
-          <strong>Geolocation Blocked by Browser/Adblocker</strong>
-          <p>Adblockers or browser shields are blocking the geolocation providers (ipapi.co / ipinfo.io). Your IP was resolved via a basic fallback, but location metadata is unavailable.</p>
+          <strong>{t("toolDetails.ipLookup.geoBlockedNoticeTitle")}</strong>
+          <p>{t("toolDetails.ipLookup.geoBlockedNoticeDesc")}</p>
         </div>
       )}
 
@@ -3006,7 +3132,7 @@ function IpLookupTool() {
             <div className="info-card-header">
               <div className="info-card-title">
                 <Globe size={18} />
-                <span>Geolocation Details</span>
+                <span>{t("toolDetails.basicInfo.geolocationTitle")}</span>
               </div>
             </div>
             <div className="info-list">
@@ -3028,13 +3154,13 @@ function IpLookupTool() {
             <div className="info-card-header">
               <div className="info-card-title">
                 <MapPin size={18} />
-                <span>Visual Map Details</span>
+                <span>{t("toolDetails.basicInfo.visualMapTitle")}</span>
               </div>
             </div>
             {ipData.lat && ipData.lon ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 16, height: "100%", justifyContent: "center", alignItems: "center", padding: "20px 0" }}>
                 <div style={{ fontSize: "0.9rem", color: "var(--muted)", textAlign: "center" }}>
-                  Coordinates: <strong>{ipData.lat}, {ipData.lon}</strong>
+                  {t("toolDetails.basicInfo.coordinates")}: <strong>{ipData.lat}, {ipData.lon}</strong>
                 </div>
                 <a
                   href={`https://www.google.com/maps?q=${ipData.lat},${ipData.lon}`}
@@ -3044,7 +3170,7 @@ function IpLookupTool() {
                   style={{ marginTop: 0 }}
                 >
                   <MapPin size={16} style={{ marginRight: 6 }} />
-                  Open in Google Maps
+                  {t("toolDetails.basicInfo.openGoogleMaps")}
                 </a>
                 <a
                   href={`https://www.openstreetmap.org/?mlat=${ipData.lat}&mlon=${ipData.lon}#map=14/${ipData.lat}/${ipData.lon}`}
@@ -3053,12 +3179,12 @@ function IpLookupTool() {
                   className="primary-action"
                   style={{ marginTop: 0, background: "var(--surface-code)", border: "1px solid var(--border)", color: "var(--text)" }}
                 >
-                  Open in OpenStreetMap
+                  {t("toolDetails.basicInfo.openOsm")}
                 </a>
               </div>
             ) : (
               <div style={{ padding: 24, textAlign: "center", color: "var(--muted)" }}>
-                No coordinates available to generate maps.
+                {t("toolDetails.basicInfo.noCoordinates")}
               </div>
             )}
           </div>
@@ -3069,6 +3195,7 @@ function IpLookupTool() {
 }
 
 function CliCheatsheetTool() {
+  const { t } = useI18n();
   const [platform, setPlatform] = useState<string>("linux");
   const [command, setCommand] = useState<string>("tar");
   const [inputValue, setInputValue] = useState<string>("tar");
@@ -3125,7 +3252,7 @@ function CliCheatsheetTool() {
     <div className="stacked-tool cli-cheatsheet">
       <div className="controls-panel horizontal">
         <label className="field segmented-field">
-          <span>Platform</span>
+          <span>{t("toolDetails.cheatsheet.platform")}</span>
           <Segmented
             className="ant-control compact-segmented"
             block
@@ -3139,7 +3266,7 @@ function CliCheatsheetTool() {
           />
         </label>
         <label className="field wide-field">
-          <span>Command</span>
+          <span>{t("toolDetails.cheatsheet.command")}</span>
           <AutoComplete
             size="large"
             value={inputValue}
@@ -3157,7 +3284,7 @@ function CliCheatsheetTool() {
           >
             <Input 
               className="ant-control"
-              placeholder="e.g. tar, ls, grep"  
+              placeholder={t("toolDetails.cheatsheet.commandPlaceholder")}  
               suffix={<ChevronDown size={16} color="var(--muted)" />}
               onFocus={(e) => e.target.select()}
               onKeyDown={(e) => {
@@ -3174,13 +3301,13 @@ function CliCheatsheetTool() {
       </div>
       <div className="cheatsheet-content output-block" style={{ padding: "16px" }}>
         {loading ? (
-          <div className="notice">Loading...</div>
+          <div className="notice">{t("common.loading")}</div>
         ) : errorMsg ? (
           <div className="error">{errorMsg}</div>
         ) : contentHtml ? (
           <div className="markdown-body" dangerouslySetInnerHTML={{ __html: contentHtml }} />
         ) : (
-          <div className="notice">Type a command to view its cheatsheet.</div>
+          <div className="notice">{t("toolDetails.cheatsheet.typeCommandPrompt")}</div>
         )}
       </div>
     </div>
@@ -3189,6 +3316,8 @@ function CliCheatsheetTool() {
 
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <App />
+    <I18nProvider>
+      <App />
+    </I18nProvider>
   </React.StrictMode>,
 );

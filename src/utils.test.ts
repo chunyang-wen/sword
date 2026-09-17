@@ -146,6 +146,11 @@ describe("text utilities", () => {
       { type: "match", value: "b" },
     ]);
   });
+
+  it("treats the URL-like sample as identical when its raw characters match", () => {
+    const sample = String.raw`[https://www.google](https://www.google).com/helllo?a=$\_\_all`;
+    expect(diffTextChunks(sample, sample)).toEqual([{ type: "match", value: sample }]);
+  });
 });
 
 describe("formatters and encoders", () => {
