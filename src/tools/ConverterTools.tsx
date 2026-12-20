@@ -1,0 +1,317 @@
+import React, { useMemo, useState } from "react";
+import { DatePicker, Input, Segmented, Select, TimePicker } from "antd";
+import dayjs from "dayjs";
+import { ArrowLeftRight, Clock } from "lucide-react";
+import { useI18n } from "../i18n";
+import { useToolInput } from "../context/ToolTransferContext";
+import { DualTransform, Output, StructuredTool } from "../components/ToolChrome";
+import {
+  colorInfo,
+  convertBase,
+  convertUnit,
+  csvToJson,
+  dateFields,
+  jsonToCsv,
+  jsonToYaml,
+  unitNames,
+  yamlToJson,
+  type UnitCategory,
+} from "../utils";
+
+const baseOptions = [
+  { value: "10", label: "Dec" },
+  { value: "16", label: "Hex" },
+  { value: "8", label: "Oct" },
+  { value: "2", label: "Bin" },
+];
+
+const unitCategoryOptions: Array<{ value: UnitCategory; label: string }> = [
+  { value: "length", label: "Length" },
+  { value: "mass", label: "Mass" },
+  { value: "temperature", label: "Temperature" },
+  { value: "area", label: "Area" },
+  { value: "volume", label: "Volume" },
+];
+
+const COMMON_TIMEZONES = [
+  "UTC",
+  "America/New_York",
+  "America/Chicago",
+  "America/Denver",
+  "America/Los_Angeles",
+  "Europe/London",
+  "Europe/Berlin",
+  "Europe/Paris",
+  "Asia/Shanghai",
+  "Asia/Tokyo",
+  "Asia/Singapore",
+  "Asia/Kolkata",
+  "Australia/Sydney",
+];
+
+function formatDateInput(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function formatTimeInput(date: Date) {
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  return `${hours}:${minutes}`;
+}
+
+export function JsonYamlTool() {
+  return (
+    <DualTransform
+      toolId="json-yaml"
+      titleA="JSON"
+      titleB="YAML"
+      sample='{"name":"DevUtils","local":true}'
+      toB={jsonToYaml}
+      toA={yamlToJson}
+    />
+  );
+}
+
+export function JsonCsvTool() {
+  return (
+    <DualTransform
+      toolId="json-csv"
+      titleA="JSON"
+      titleB="CSV"
+      sample='[{"name":"Ada","role":"engineer"},{"name":"Linus","role":"maintainer"}]'
+      toB={jsonToCsv}
+      toA={csvToJson}
+    />
+  );
+}
+
+export function NumberBaseTool() {
+  const [base, setBase] = useState("10");
+  const [input, setInput] = useToolInput("number-base", "255");
+  const result = useMemo(() => convertBase(input, Number(base)), [input, base]);
+
+  return (
+    <StructuredTool
+      controls={
+        <div className="controls-panel horizontal">
+          <label className="field segmented-field">
+            <span>Base</span>
+            <Segmented
+              className="ant-control compact-segmented"
+              block
+              size="large"
+              value={base}
+              onChange={(value) => setBase(String(value))}
+              options={baseOptions}
+            />
+          </label>
+        </div>
+      }
+      input={input}
+      setInput={setInput}
+      sample="255"
+      result={result.ok ? { ok: true, value: JSON.stringify(result.value, null, 2) } : result}
+    />
+  );
+}
+
+export function DateTool() {
+  const { t } = useI18n();
+  const localTz = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", []);
+  const now = useMemo(() => new Date(), []);
+  const [date, setDate] = useState(() => formatDateInput(now));
+  const [time, setTime] = useState(() => formatTimeInput(now));
+  const [customInput, setCustomInput] = useToolInput("date-converter", "");
+  const [timeZone, setTimeZone] = useState(localTz);
+
+  const tzOptions = useMemo(() => {
+    const zones = Array.from(new Set([localTz, ...COMMON_TIMEZONES]));
+    return zones.map((tz) => ({ value: tz, label: tz === localTz ? `${tz} (Local)` : tz }));
+  }, [localTz]);
+
+  const dateValue = useMemo(() => dayjs(date), [date]);
+  const timeValue = useMemo(() => dayjs(`2000-01-01T${time || "00:00"}`), [time]);
+  const selectedInput = customInput.trim() || `${date}T${time || "00:00"}`;
+  const result = useMemo(() => dateFields(selectedInput, { timeZone }), [selectedInput, timeZone]);
+
+  const setToNow = () => {
+    const current = new Date();
+    setDate(formatDateInput(current));
+    setTime(formatTimeInput(current));
+    setCustomInput("");
+  };
+
+  return (
+    <div className="stacked-tool">
+      <div className="controls-panel horizontal">
+        <label className="field">
+          <span>{t("toolDetails.date.date")}</span>
+          <DatePicker
+            className="ant-control"
+            size="large"
+            value={dateValue}
+            format="YYYY-MM-DD"
+            allowClear={false}
+            onChange={(value) => {
+              if (value) {
+                setDate(value.format("YYYY-MM-DD"));
+                if (customInput) setCustomInput("");
+              }
+            }}
+          />
+        </label>
+        <label className="field">
+          <span>{t("toolDetails.date.time")}</span>
+          <TimePicker
+            className="ant-control"
+            size="large"
+            value={timeValue}
+            format="HH:mm"
+            allowClear={false}
+            onChange={(value) => {
+              if (value) {
+                setTime(value.format("HH:mm"));
+                if (customInput) setCustomInput("");
+              }
+            }}
+          />
+        </label>
+        <label className="field">
+          <span>{t("toolDetails.date.timeZone")}</span>
+          <Select
+            className="ant-control"
+            size="large"
+            showSearch
+            value={timeZone}
+            onChange={setTimeZone}
+            options={tzOptions}
+          />
+        </label>
+        <label className="field wide-field">
+          <span>{t("toolDetails.date.timestampInput")}</span>
+          <Input
+            className="ant-control"
+            size="large"
+            value={customInput}
+            onChange={(event) => setCustomInput(event.target.value)}
+            placeholder="1716220800, -86400, 1716220800000, ISO 8601"
+          />
+        </label>
+        <button type="button" className="secondary-action" style={{ height: 44 }} onClick={setToNow}>
+          <Clock size={15} /> {t("toolDetails.date.nowButton")}
+        </button>
+      </div>
+      <Output result={result.ok ? { ok: true, value: JSON.stringify(result.value, null, 2) } : result} />
+    </div>
+  );
+}
+
+export function UnitTool() {
+  const { t } = useI18n();
+  const [category, setCategory] = useState<UnitCategory>("length");
+  const names = useMemo(() => unitNames(category), [category]);
+  const [from, setFrom] = useState(names[0]);
+  const [to, setTo] = useState(names[1]);
+  const [input, setInput] = useToolInput("unit-converter", "1");
+
+  const handleCategoryChange = (nextCategory: UnitCategory) => {
+    const nextUnits = unitNames(nextCategory);
+    setCategory(nextCategory);
+    setFrom(nextUnits[0]);
+    setTo(nextUnits[1]);
+  };
+
+  const handleSwap = () => {
+    setFrom(to);
+    setTo(from);
+  };
+
+  const result = useMemo(() => convertUnit(input, category, from, to), [input, category, from, to]);
+
+  return (
+    <StructuredTool
+      controls={
+        <div className="controls-panel horizontal">
+          <label className="field">
+            <span>Category</span>
+            <Select
+              className="ant-control"
+              size="large"
+              value={category}
+              onChange={handleCategoryChange}
+              options={unitCategoryOptions}
+            />
+          </label>
+          <label className="field">
+            <span>From</span>
+            <Select
+              className="ant-control"
+              size="large"
+              value={from}
+              onChange={setFrom}
+              options={names.map((name) => ({ value: name, label: name }))}
+            />
+          </label>
+          <button type="button" className="secondary-action" style={{ height: 44 }} onClick={handleSwap} title={t("common.swap")}>
+            <ArrowLeftRight size={16} />
+          </button>
+          <label className="field">
+            <span>To</span>
+            <Select
+              className="ant-control"
+              size="large"
+              value={to}
+              onChange={setTo}
+              options={names.map((name) => ({ value: name, label: name }))}
+            />
+          </label>
+        </div>
+      }
+      input={input}
+      setInput={setInput}
+      sample="1"
+      result={result}
+    />
+  );
+}
+
+export function ColorConverterTool() {
+  const [input, setInput] = useToolInput("color-converter", "#45f0d1");
+  const result = useMemo(() => colorInfo(input), [input]);
+
+  return (
+    <div className="tool-grid two">
+      <div className="options-block">
+        <div className="field-header">
+          <span>Color</span>
+        </div>
+        <div className="options-container">
+          <div className="options-row">
+            <label className="field wide-field">
+              <span>HEX, RGB, or HSL</span>
+              <input
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+                placeholder="#45f0d1, rgb(69,240,209), hsl(170,86%,61%)"
+              />
+            </label>
+            <label className="field" style={{ flex: "0 0 68px" }}>
+              <span>Picker</span>
+              <input
+                type="color"
+                value={result.ok ? result.value.css : "#45f0d1"}
+                onChange={(event) => setInput(event.target.value.toUpperCase())}
+                style={{ padding: 4, height: 44, cursor: "pointer" }}
+              />
+            </label>
+          </div>
+          <div className="color-preview" style={{ background: result.ok ? result.value.css : "transparent" }} />
+        </div>
+      </div>
+      <Output result={result.ok ? { ok: true, value: result.value.output } : result} />
+    </div>
+  );
+}

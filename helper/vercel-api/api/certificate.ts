@@ -1,5 +1,34 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import tls from 'node:tls';
+import dns from 'node:dns/promises';
+import net from 'node:net';
+
+function isPrivateOrReservedIp(ip: string): boolean {
+  const version = net.isIP(ip);
+  if (version === 4) {
+    const parts = ip.split('.').map(Number);
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 192 && b === 0 && (parts[2] === 0 || parts[2] === 2)) return true;
+    if (a === 198 && (b === 18 || b === 19)) return true;
+    if (a >= 224) return true;
+    return false;
+  }
+  if (version === 6) {
+    const lower = ip.toLowerCase();
+    if (lower === '::' || lower === '::1') return true;
+    if (lower.startsWith('::ffff:')) {
+      return isPrivateOrReservedIp(lower.slice(7));
+    }
+    if (/^(fc|fd|fe[89ab]|ff)/i.test(lower)) return true;
+    return false;
+  }
+  return true;
+}
 
 function certificatePem(raw: Buffer): string {
   const body = raw.toString('base64').match(/.{1,64}/g)?.join('\n') ?? '';
@@ -13,20 +42,45 @@ function parseCertificateTarget(value: string, fallbackPort: number) {
   const url = input.includes('://') ? new URL(input) : new URL(`https://${input}`);
   if (!url.hostname) throw new Error('Enter a valid hostname or URL.');
 
+  const hostname = url.hostname.replace(/^\[|\]$/g, '');
+  if (hostname.toLowerCase() === 'localhost' || hostname.toLowerCase().endsWith('.local')) {
+    throw new Error('Private or local hostnames are not permitted.');
+  }
+
   const port = Number(url.port || fallbackPort || 443);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error('Port must be between 1 and 65535.');
   }
 
-  return { host: url.hostname, port };
+  return { host: hostname, port };
 }
 
-function getCertificateChain(host: string, port: number): Promise<string[]> {
+async function resolvePublicAddress(host: string): Promise<string> {
+  if (net.isIP(host)) {
+    if (isPrivateOrReservedIp(host)) {
+      throw new Error('Private, loopback, or reserved IP addresses are not permitted.');
+    }
+    return host;
+  }
+
+  const records = await dns.lookup(host, { all: true });
+  if (!records.length) throw new Error('Unable to resolve hostname.');
+  for (const record of records) {
+    if (isPrivateOrReservedIp(record.address)) {
+      throw new Error('Target resolves to a private or reserved IP address.');
+    }
+  }
+  return records[0].address;
+}
+
+async function getCertificateChain(host: string, port: number): Promise<string[]> {
+  const address = await resolvePublicAddress(host);
+
   return new Promise((resolve, reject) => {
     const socket = tls.connect({
-      host,
+      host: address,
       port,
-      servername: host,
+      servername: net.isIP(host) ? undefined : host,
       rejectUnauthorized: false,
       timeout: 8000,
     });
@@ -61,11 +115,9 @@ function getCertificateChain(host: string, port: number): Promise<string[]> {
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  // Allow requests from your primary frontend website (CORS)
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version');
+  res.setHeader('Access-Control-Allow-Headers', 'Accept, Content-Type');
 
   if (req.method === 'OPTIONS') {
     res.status(200).end();
@@ -75,7 +127,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const target = String(req.query.target ?? '');
     const fallbackPort = Number(req.query.port || 443);
-    
+
     const { host, port } = parseCertificateTarget(target, fallbackPort);
     const certificates = await getCertificateChain(host, port);
 

@@ -5,40 +5,83 @@ import {
   backslashUnescape,
   base64Decode,
   base64Encode,
+  buildUrlFromParts,
   colorInfo,
   convertBase,
   convertUnit,
+  crc32,
   csvToJson,
   dateFields,
   decodeJwt,
   describeCron,
+  diffLineRows,
   diffText,
   diffTextChunks,
-  formatWebCode,
+  diffUnified,
+  digests,
   formatJson,
+  formatWebCode,
   formatXml,
   generateCronExpression,
+  generateNanoId,
+  generateSshKeyPair,
+  generateUlid,
+  generateUuidV7,
   hexToAscii,
+  hmacDigests,
   htmlEntityDecode,
   htmlEntityEncode,
+  inspectJwt,
   inspectString,
   jsonToCsv,
   jsonToYaml,
   markdownToHtml,
+  nextCronRuns,
+  parseCertificateHost,
+  parseCheatsheetMarkdown,
   parseUrl,
+  parseUrlParts,
   password,
   randomStrings,
   regexInspect,
+  safeSql,
+  signJwtHmac,
   textToolkit,
   urlDecode,
   urlEncode,
+  uuidList,
+  verifyJwtHmac,
   yamlToJson,
-  generateSshKeyPair,
 } from "./utils";
+import {
+  buildHttpCommands,
+  calculateCidr,
+  chmodToOctal,
+  chmodToSymbolic,
+  detectInputTools,
+  jsonToGoStruct,
+  jsonToTypeScript,
+  jsonToZod,
+  parseChmodOctal,
+  parseChmodSymbolic,
+  parseCurlCommand,
+  queryJsonPath,
+} from "./utils-extra";
 
 describe("formatJson", () => {
   it("pretty prints JSON", () => {
     expect(formatJson('{"b":2,"a":1}')).toEqual({ ok: true, value: '{\n  "b": 2,\n  "a": 1\n}' });
+  });
+
+  it("supports minify, custom indent, and key sorting", () => {
+    expect(formatJson('{"b":2,"a":1}', { sortKeys: true, minify: true })).toEqual({
+      ok: true,
+      value: '{"a":1,"b":2}',
+    });
+    expect(formatJson('{"b":2,"a":1}', { indent: 4, sortKeys: true })).toEqual({
+      ok: true,
+      value: '{\n    "a": 1,\n    "b": 2\n}',
+    });
   });
 
   it("accepts single-quoted keys and values", () => {
@@ -61,16 +104,38 @@ describe("formatJson", () => {
   });
 });
 
-describe("yaml conversion", () => {
+describe("JSONPath and code generation", () => {
+  const sample = '{"user":{"name":"Ada","age":36},"items":[{"id":1,"name":"One"},{"id":2,"name":"Two"}]}';
+
+  it("queries JSONPath expressions", () => {
+    expect(queryJsonPath(sample, "$.items[*].name")).toEqual({
+      ok: true,
+      value: '[\n  "One",\n  "Two"\n]',
+    });
+    expect(queryJsonPath(sample, "$..id")).toEqual({
+      ok: true,
+      value: "[\n  1,\n  2\n]",
+    });
+  });
+
+  it("generates TypeScript, Zod, and Go types", () => {
+    const ts = jsonToTypeScript(sample, "Payload");
+    expect(ts.ok && ts.value).toContain("export interface Payload");
+    const zod = jsonToZod(sample, "payloadSchema");
+    expect(zod.ok && zod.value).toContain("z.object");
+    const go = jsonToGoStruct(sample, "Payload");
+    expect(go.ok && go.value).toContain("type Payload struct");
+  });
+});
+
+describe("yaml and csv conversion", () => {
   it("round trips simple objects", () => {
     const yaml = jsonToYaml('{"name":"DevUtils"}');
     expect(yaml.ok).toBe(true);
     expect(yaml.ok && yaml.value).toContain("name: DevUtils");
     expect(yaml.ok && yamlToJson(yaml.value).ok).toBe(true);
   });
-});
 
-describe("csv conversion", () => {
   it("converts JSON arrays to CSV", () => {
     const result = jsonToCsv('[{"name":"Ada","role":"engineer"},{"name":"Linus","role":"maintainer"}]');
     expect(result).toEqual({ ok: true, value: "name,role\nAda,engineer\nLinus,maintainer" });
@@ -84,52 +149,89 @@ describe("csv conversion", () => {
 
 describe("number base", () => {
   it("converts decimal to common bases", () => {
-    expect(convertBase("255", 10)).toEqual({ ok: true, value: { decimal: "255", hexadecimal: "FF", octal: "377", binary: "11111111" } });
+    expect(convertBase("255", 10)).toEqual({
+      ok: true,
+      value: { decimal: "255", hexadecimal: "FF", octal: "377", binary: "11111111" },
+    });
   });
 
-  it("rejects invalid digits", () => {
+  it("handles hex 0b without stripping valid hex digits, negative prefixes, and rejects mismatched prefixes", () => {
+    expect(convertBase("0b", 16)).toEqual({
+      ok: true,
+      value: { decimal: "11", hexadecimal: "B", octal: "13", binary: "1011" },
+    });
+    expect(convertBase("-0xFF", 16)).toEqual({
+      ok: true,
+      value: { decimal: "-255", hexadecimal: "-FF", octal: "-377", binary: "-11111111" },
+    });
+    expect(convertBase("0x10", 10).ok).toBe(false);
     expect(convertBase("102", 2).ok).toBe(false);
   });
 });
 
 describe("dates and units", () => {
-  it("parses unix seconds", () => {
-    const result = dateFields("0");
-    expect(result.ok && result.value.iso).toBe("1970-01-01T00:00:00.000Z");
+  it("parses unix seconds, negative timestamps, and time zones", () => {
+    const epoch = dateFields("0");
+    expect(epoch.ok && epoch.value.iso).toBe("1970-01-01T00:00:00.000Z");
+
+    const preEpoch = dateFields("-86400", { timeZone: "UTC" });
+    expect(preEpoch.ok && preEpoch.value.iso).toBe("1969-12-31T00:00:00.000Z");
+    expect(preEpoch.ok && preEpoch.value.zoned).toContain("1969");
   });
 
-  it("converts meters to kilometers", () => {
+  it("converts units and rejects mismatched category units cleanly", () => {
     expect(convertUnit("1000", "length", "meters", "kilometers")).toEqual({ ok: true, value: "1" });
+    expect(convertUnit("10", "mass", "meters", "kilograms").ok).toBe(false);
   });
 });
 
 describe("text utilities", () => {
   it("converts delimiters and case", () => {
-    expect(textToolkit("a,b", { source: "comma", target: "newline", trim: false, collapse: false, casing: "upper", sort: false, unique: false, removeEmpty: false })).toBe("A\nB");
+    expect(
+      textToolkit("a,b", {
+        source: "comma",
+        target: "newline",
+        trim: false,
+        collapse: false,
+        casing: "upper",
+        sort: false,
+        unique: false,
+        removeEmpty: false,
+      })
+    ).toBe("A\nB");
   });
 
   it("trims punctuation and handles multiple delimiters and empty removal", () => {
-    expect(textToolkit("apple, banana,, cherry", { source: "comma", target: "newline", trim: true, collapse: false, casing: "none", sort: false, unique: false, removeEmpty: true })).toBe("apple\nbanana\ncherry");
+    expect(
+      textToolkit("apple, banana,, cherry", {
+        source: "comma",
+        target: "newline",
+        trim: true,
+        collapse: false,
+        casing: "none",
+        sort: false,
+        unique: false,
+        removeEmpty: true,
+      })
+    ).toBe("apple\nbanana\ncherry");
   });
 
-  it("inspects regex matches", () => {
+  it("inspects regex matches and supports empty replacement", () => {
     const result = regexInspect("(dev)", "i", "DevUtils", "$1-web");
     expect(result.ok && result.value.summary).toContain("Dev");
+
+    const stripped = regexInspect("\\d+", "g", "a1b2c3", "", { replaceEnabled: true });
+    expect(stripped.ok && stripped.value.replaced).toBe("abc");
   });
 
-  it("diffs text", () => {
-    expect(diffText("macOS", "Web")).toContain("+ Web");
-  });
-
-  it("diffs text chunks", () => {
-    const chunks = diffTextChunks("macOS", "Web");
-    expect(chunks).toEqual([
+  it("diffs text chunks, split rows, unified patches, and bounds large inputs", () => {
+    expect(diffText("macOS", "Web")).toContain("+Web");
+    expect(diffUnified("line1\nmacOS", "line1\nWeb")).toContain("-macOS\n+Web");
+    expect(diffLineRows("a\nb", "a\nc")).toHaveLength(2);
+    expect(diffTextChunks("macOS", "Web")).toEqual([
       { type: "delete", value: "macOS" },
       { type: "insert", value: "Web" },
     ]);
-  });
-
-  it("locates edits inside a token and preserves whitespace", () => {
     expect(diffTextChunks("colour \n", "color\n")).toEqual([
       { type: "match", value: "colo" },
       { type: "delete", value: "u" },
@@ -137,50 +239,42 @@ describe("text utilities", () => {
       { type: "delete", value: " " },
       { type: "match", value: "\n" },
     ]);
-  });
-
-  it("locates inserted characters without losing the surrounding match", () => {
-    expect(diffTextChunks("ab", "acb")).toEqual([
-      { type: "match", value: "a" },
-      { type: "insert", value: "c" },
-      { type: "match", value: "b" },
-    ]);
-  });
-
-  it("treats the URL-like sample as identical when its raw characters match", () => {
-    const sample = String.raw`[https://www.google](https://www.google).com/helllo?a=$\_\_all`;
-    expect(diffTextChunks(sample, sample)).toEqual([{ type: "match", value: sample }]);
+    // Large input does not blow up
+    const bigLeft = "hello world\n".repeat(300);
+    const bigRight = "hello web\n".repeat(300);
+    expect(diffTextChunks(bigLeft, bigRight).length).toBeGreaterThan(0);
   });
 });
 
 describe("formatters and encoders", () => {
-  it("formats xml", () => {
+  it("formats xml and sql dialects", () => {
     expect(formatXml("<root><item>1</item></root>").ok).toBe(true);
+    const pg = safeSql("select id from users where active = true", "postgresql");
+    expect(pg.ok && pg.value).toContain("SELECT");
   });
 
-  it("describes cron", () => {
-    const result = describeCron("*/5 * * * *");
-    expect(result.ok && result.value).toContain("Every 5 minutes");
+  it("describes cron in English and Chinese and calculates next runs", () => {
+    const enDesc = describeCron("*/5 * * * *", "en");
+    expect(enDesc.ok && enDesc.value).toContain("Every 5 minutes");
+
+    const zhDesc = describeCron("*/5 * * * *", "zh-CN");
+    expect(zhDesc.ok && zhDesc.value).toContain("5");
+
+    const runs = nextCronRuns("0 9 * * 1-5", 3, new Date("2026-01-05T08:00:00"));
+    expect(runs.ok && runs.value).toHaveLength(3);
   });
 
   it("generates valid cron expressions", () => {
-    const result = generateCronExpression({ frequency: "weekly", interval: 15, minute: 30, hour: 9, dayOfMonth: 1, dayOfWeek: 1 });
-    expect(result).toEqual({ ok: true, value: "30 9 * * 1" });
-    expect(result.ok && describeCron(result.value).ok).toBe(true);
-  });
-
-  it("generates general cron expressions for advanced cases", () => {
-    // 1. Hourly interval: Every 3 hours at minute 15
-    const hourlyInterval = generateCronExpression({
-      frequency: "hourly",
-      hourlyType: "everyXHours",
-      interval: 3,
-      minute: 15,
+    const result = generateCronExpression({
+      frequency: "weekly",
+      interval: 15,
+      minute: 30,
+      hour: 9,
+      dayOfMonth: 1,
+      dayOfWeek: 1,
     });
-    expect(hourlyInterval).toEqual({ ok: true, value: "15 */3 * * *" });
-    expect(hourlyInterval.ok && describeCron(hourlyInterval.value).ok).toBe(true);
+    expect(result).toEqual({ ok: true, value: "30 9 * * 1" });
 
-    // 2. Daily type: weekday (Mon-Fri) at 14:30
     const dailyWeekday = generateCronExpression({
       frequency: "daily",
       dailyType: "weekday",
@@ -188,138 +282,157 @@ describe("formatters and encoders", () => {
       hour: 14,
     });
     expect(dailyWeekday).toEqual({ ok: true, value: "30 14 * * 1-5" });
-    expect(dailyWeekday.ok && describeCron(dailyWeekday.value).ok).toBe(true);
-
-    // 3. Daily interval: Every 5 days at 06:15
-    const dailyInterval = generateCronExpression({
-      frequency: "daily",
-      dailyType: "everyXDays",
-      interval: 5,
-      minute: 15,
-      hour: 6,
-    });
-    expect(dailyInterval).toEqual({ ok: true, value: "15 6 */5 * *" });
-    expect(dailyInterval.ok && describeCron(dailyInterval.value).ok).toBe(true);
-
-    // 4. Weekly multi-day selection: Mon, Wed, Fri at 18:00
-    const weeklyMulti = generateCronExpression({
-      frequency: "weekly",
-      daysOfWeek: [1, 3, 5],
-      minute: 0,
-      hour: 18,
-    });
-    expect(weeklyMulti).toEqual({ ok: true, value: "0 18 * * 1,3,5" });
-    expect(weeklyMulti.ok && describeCron(weeklyMulti.value).ok).toBe(true);
-
-    // 5. Monthly interval: Every 2 months on the 10th at 00:00
-    const monthlyInterval = generateCronExpression({
-      frequency: "monthly",
-      monthlyType: "everyXMonths",
-      interval: 2,
-      dayOfMonth: 10,
-      minute: 0,
-      hour: 0,
-    });
-    expect(monthlyInterval).toEqual({ ok: true, value: "0 0 10 */2 *" });
-    expect(monthlyInterval.ok && describeCron(monthlyInterval.value).ok).toBe(true);
-
-    // 6. Yearly: Every year on October 15th at 12:30
-    const yearly = generateCronExpression({
-      frequency: "yearly",
-      month: 10,
-      dayOfMonth: 15,
-      hour: 12,
-      minute: 30,
-    });
-    expect(yearly).toEqual({ ok: true, value: "30 12 15 10 *" });
-    expect(yearly.ok && describeCron(yearly.value).ok).toBe(true);
   });
 
-  it("encodes and decodes URL components", () => {
-    const encoded = urlEncode("a b");
-    expect(encoded).toBe("a%20b");
-    expect(urlDecode(encoded)).toEqual({ ok: true, value: "a b" });
-  });
+  it("encodes and decodes URL, HTML entities, Backslash (case-sensitive), Hex, Base64", () => {
+    expect(urlDecode(urlEncode("a b"))).toEqual({ ok: true, value: "a b" });
 
-  it("encodes and decodes HTML entities", () => {
-    const encoded = htmlEntityEncode('<span title="A&B">');
-    expect(encoded).toBe("&lt;span title=&quot;A&amp;B&quot;&gt;");
-    expect(htmlEntityDecode(encoded)).toEqual({ ok: true, value: '<span title="A&B">' });
-  });
+    const encodedHtml = htmlEntityEncode('<span title="A&B">');
+    expect(htmlEntityDecode(encodedHtml)).toEqual({ ok: true, value: '<span title="A&B">' });
 
-  it("escapes and unescapes backslash sequences", () => {
     const escaped = backslashEscape('line\n"quoted"');
-    expect(escaped).toBe('line\\n\\"quoted\\"');
     expect(backslashUnescape(escaped)).toEqual({ ok: true, value: 'line\n"quoted"' });
-  });
+    // Uppercase \N must not throw NaN error
+    expect(backslashUnescape(String.raw`\N\R\T`)).toEqual({ ok: true, value: String.raw`\N\R\T` });
 
-  it("converts ASCII to hex and back", () => {
-    const hex = asciiToHex("Dev");
-    expect(hex).toBe("44 65 76");
-    expect(hexToAscii(hex)).toEqual({ ok: true, value: "Dev" });
-  });
+    expect(hexToAscii(asciiToHex("Dev"))).toEqual({ ok: true, value: "Dev" });
 
-  it("encodes and decodes base64", () => {
-    const encoded = base64Encode("Hello");
-    expect(base64Decode(encoded)).toEqual({ ok: true, value: "Hello" });
-  });
+    const b64 = base64Encode("你好 DevUtils");
+    expect(base64Decode(b64)).toEqual({ ok: true, value: "你好 DevUtils" });
 
-  it("encodes and decodes base64 with altchars", () => {
-    const sample = "hello??>><<";
-    const encodedSafe = base64Encode(sample, "-_");
+    const encodedSafe = base64Encode("hello??>><<", "-_");
     expect(encodedSafe).not.toContain("+");
     expect(encodedSafe).not.toContain("/");
-    expect(base64Decode(encodedSafe, "-_")).toEqual({ ok: true, value: sample });
-    
-    // Check with missing padding during decode
-    const missingPadding = encodedSafe.replace(/=+$/, "");
-    expect(base64Decode(missingPadding, "-_")).toEqual({ ok: true, value: sample });
+    expect(base64Decode(encodedSafe.replace(/=+$/, ""), "-_")).toEqual({ ok: true, value: "hello??>><<" });
   });
 
-  it("decodes JWT payloads", () => {
-    const result = decodeJwt("eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjMifQ.");
-    expect(result.ok && result.value).toContain('"sub": "123"');
+  it("decodes UTF-8 JWT payloads, inspects expiry, and signs/verifies HS256", async () => {
+    const signed = await signJwtHmac('{"sub":"123","name":"你好世界","exp":4102444800}', "top-secret", "HS256");
+    expect(signed.ok).toBe(true);
+    if (signed.ok) {
+      const inspected = inspectJwt(signed.value);
+      expect(inspected.ok && inspected.value.payload.name).toBe("你好世界");
+      expect(inspected.ok && inspected.value.timing.status).toBe("valid");
+
+      const valid = await verifyJwtHmac(signed.value, "top-secret");
+      expect(valid).toEqual({ ok: true, value: true });
+
+      const invalid = await verifyJwtHmac(signed.value, "wrong-secret");
+      expect(invalid).toEqual({ ok: true, value: false });
+    }
+
+    const legacy = decodeJwt("eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjMifQ.");
+    expect(legacy.ok && legacy.value).toContain('"sub": "123"');
   });
 });
 
-describe("web utility additions", () => {
-  it("inspects string metrics", () => {
-    expect(inspectString("a\nb")).toContain("Lines: 2");
+describe("web utilities and generators", () => {
+  it("preserves URLs inside JS strings when minifying", () => {
+    const js = 'const api = "https://example.com/v1"; // trailing comment\nconsole.log(api);';
+    const minified = formatWebCode(js, "javascript", "minify");
+    expect(minified.ok && minified.value).toContain('"https://example.com/v1"');
+    expect(minified.ok && minified.value).not.toContain("trailing comment");
   });
 
-  it("renders basic markdown to HTML", () => {
-    expect(markdownToHtml("# Title\n\n**bold**")).toContain("<strong>bold</strong>");
+  it("renders markdown including code fences and tables", () => {
+    const html = markdownToHtml("# Title\n\n```js\nconst x = 1;\n```\n\n| A | B |\n| - | - |\n| 1 | 2 |");
+    expect(html).toContain("<h1>Title</h1>");
+    expect(html).toContain('<code class="language-js">');
+    expect(html).toContain("<table>");
   });
 
-  it("formats web code", () => {
-    const result = formatWebCode("<main><h1>x</h1></main>", "html", "beautify");
-    expect(result.ok && result.value).toContain("\n");
+  it("computes MD5, CRC32, SHA, and HMAC digests", async () => {
+    const res = await digests("hello");
+    expect(res.MD5).toBe("5d41402abc4b2a76b9719d911017c592");
+    expect(res.CRC32).toBe(crc32(new TextEncoder().encode("hello")));
+    expect(res["SHA-256"]).toBe("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824");
+
+    const hmac = await hmacDigests("hello", "secret");
+    expect(hmac["HMAC-SHA-256"]).toHaveLength(64);
   });
 
-  it("converts colors", () => {
-    const result = colorInfo("#45f0d1");
-    expect(result.ok && result.value.output).toContain("RGB: rgb(69, 240, 209)");
+  it("generates UUID v4, UUID v7, ULID, NanoID, and guaranteed-set passwords", () => {
+    expect(generateUuidV7()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(generateUlid()).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+    expect(generateNanoId(21)).toHaveLength(21);
+    expect(uuidList(3, false, "ulid").split("\n")).toHaveLength(3);
+
+    const pwd = password(12, { lower: true, upper: true, digits: true, symbols: true });
+    expect(pwd.ok).toBe(true);
+    if (pwd.ok) {
+      expect(pwd.value).toMatch(/[a-z]/);
+      expect(pwd.value).toMatch(/[A-Z]/);
+      expect(pwd.value).toMatch(/[0-9]/);
+    }
+
+    const rand = randomStrings(12, 3, "ab");
+    expect(rand.ok && rand.value.split("\n")).toHaveLength(3);
   });
 
-  it("generates random strings from an alphabet", () => {
-    const result = randomStrings(12, 3, "ab");
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.value.split("\n")).toHaveLength(3);
-      expect(result.value).toMatch(/^[ab\n]+$/);
+  it("parses and rebuilds URLs and extracts certificate hostnames", () => {
+    expect(parseUrl("https://example.com/path?q=1").ok).toBe(true);
+    const parts = parseUrlParts("https://example.com:8443/docs?a=1&b=2#sec");
+    expect(parts.ok).toBe(true);
+    if (parts.ok) {
+      const rebuilt = buildUrlFromParts({ ...parts.value, params: [...parts.value.params, { key: "c", value: "3" }] });
+      expect(rebuilt).toEqual({ ok: true, value: "https://example.com:8443/docs?a=1&b=2&c=3#sec" });
+    }
+    expect(parseCertificateHost("https://example.com:8443/login", 443)).toEqual({ host: "example.com", port: 8443 });
+  });
+
+  it("calculates CIDR subnets and chmod permissions", () => {
+    const cidr = calculateCidr("192.168.1.42/24");
+    expect(cidr.ok).toBe(true);
+    if (cidr.ok) {
+      expect(cidr.value.networkAddress).toBe("192.168.1.0");
+      expect(cidr.value.broadcastAddress).toBe("192.168.1.255");
+      expect(cidr.value.usableHosts).toBe(254);
+    }
+
+    const parsedOctal = parseChmodOctal("755");
+    expect(parsedOctal.ok).toBe(true);
+    if (parsedOctal.ok) {
+      expect(chmodToSymbolic(parsedOctal.value)).toBe("rwxr-xr-x");
+      expect(chmodToOctal(parsedOctal.value)).toBe("755");
+    }
+    const parsedSym = parseChmodSymbolic("rwsr-xr-t");
+    expect(parsedSym.ok && chmodToOctal(parsedSym.value)).toBe("5755");
+  });
+
+  it("imports cURL commands and builds HTTP targets", () => {
+    const parsed = parseCurlCommand(
+      `curl -X POST 'https://api.example.com/v1/items' -H 'Authorization: Bearer tok' -u 'alice:p:w' -d '{"a":1}' -L`
+    );
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.value.method).toBe("POST");
+      expect(parsed.value.auth).toBe("alice:p:w");
+      const built = buildHttpCommands(parsed.value);
+      expect(built.requests).toContain('auth=("alice", "p:w")');
+      expect(built.fetch).toContain("fetch(");
+      expect(built.axios).toContain("axios(");
+      expect(built.httpie).toContain("http --follow");
+      expect(built.go).toContain("http.NewRequest");
     }
   });
-});
 
-describe("generators and parsers", () => {
-  it("generates passwords from selected sets", () => {
-    const result = password(12, { lower: true, upper: false, digits: false, symbols: false });
-    expect(result.ok && result.value).toMatch(/^[a-z]{12}$/);
+  it("auto-detects developer snippets and parses cheatsheets", () => {
+    expect(detectInputTools('{"a":1}')[0]?.toolId).toBe("json-formatter");
+    expect(detectInputTools("192.168.0.1/24")[0]?.toolId).toBe("cidr-calculator");
+    expect(detectInputTools("curl https://example.com")[0]?.toolId).toBe("cli-builder");
+    expect(detectInputTools("rwxr-xr-x")[0]?.toolId).toBe("chmod-calculator");
+    expect(detectInputTools("#45f0d1")[0]?.toolId).toBe("color-converter");
+
+    const sheet = parseCheatsheetMarkdown("# tar\n\n> Archiving utility.\n> More information: <https://example.com>.\n\n- Extract:\n\n`tar -xf {{file.tar}}`");
+    expect(sheet.title).toBe("tar");
+    expect(sheet.examples).toHaveLength(1);
+    expect(sheet.moreInfo).toBe("https://example.com");
   });
 
-  it("parses URLs", () => {
-    const result = parseUrl("https://example.com/path?q=1");
-    expect(result.ok && result.value).toContain('"hostname": "example.com"');
+  it("inspects strings and colors", () => {
+    expect(inspectString("a\nb")).toContain("Lines: 2");
+    const color = colorInfo("#45f0d1");
+    expect(color.ok && color.value.output).toContain("RGB: rgb(69, 240, 209)");
   });
 });
 

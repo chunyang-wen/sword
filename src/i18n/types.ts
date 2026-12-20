@@ -15,6 +15,19 @@ export interface TranslationSchema {
   common: {
     search: string;
     searchPlaceholder: string;
+    commandPalettePlaceholder: string;
+    commandPaletteHint: string;
+    noResults: string;
+    favorites: string;
+    recent: string;
+    pinFavorite: string;
+    unpinFavorite: string;
+    sendToTool: string;
+    paste: string;
+    sample: string;
+    loadFile: string;
+    regenerate: string;
+    swap: string;
     auto: string;
     light: string;
     dark: string;
@@ -33,6 +46,7 @@ export interface TranslationSchema {
     decode: string;
     format: string;
     minify: string;
+    beautify: string;
     input: string;
     output: string;
     actions: string;
@@ -46,6 +60,10 @@ export interface TranslationSchema {
     openInNewTab: string;
     source: string;
     twitter: string;
+    length: string;
+    count: string;
+    uppercase: string;
+    preview: string;
   };
   nav: {
     brandTitle: string;
@@ -61,6 +79,11 @@ export interface TranslationSchema {
     privacyStrip: string;
     viewCategory: string;
     categoryToolsCount: string;
+    smartDetectTitle: string;
+    smartDetectPlaceholder: string;
+    smartDetectEmpty: string;
+    smartDetectPaste: string;
+    smartDetectOpen: string;
   };
   categories: Record<ToolCategoryId, string>;
   tools: Record<
@@ -82,10 +105,13 @@ export interface TranslationSchema {
       uploadZoneSubtitle: string;
       noQrFound: string;
       downloadTitle: string;
+      invalidImage: string;
     };
     basicInfo: {
       actions: string;
       refreshMetrics: string;
+      refreshIp: string;
+      refreshing: string;
       geolocationTitle: string;
       visualMapTitle: string;
       openGoogleMaps: string;
@@ -102,6 +128,14 @@ export interface TranslationSchema {
       deviceMetrics: string;
       batteryMetrics: string;
       copyAll: string;
+      rawUserAgent: string;
+      copyUserAgent: string;
+      myIpAddress: string;
+      browserAndOs: string;
+      screenAndViewport: string;
+      connectionStatus: string;
+      online: string;
+      offline: string;
     };
     diff: {
       identical: string;
@@ -112,6 +146,12 @@ export interface TranslationSchema {
       noDifferences: string;
       legendDelete: string;
       legendInsert: string;
+      viewInline: string;
+      viewSplit: string;
+      viewUnified: string;
+      ignoreWhitespace: string;
+      ignoreCase: string;
+      exportPatch: string;
     };
     dns: {
       hostname: string;
@@ -131,15 +171,148 @@ export interface TranslationSchema {
       command: string;
       commandPlaceholder: string;
       typeCommandPrompt: string;
+      copyCommand: string;
+      moreInfo: string;
     };
     statusCodes: {
       filterPlaceholder: string;
     };
     jwt: {
       tokenInput: string;
+      modeInspect: string;
+      modeSign: string;
       header: string;
       payload: string;
       signature: string;
+      secretKey: string;
+      algorithm: string;
+      verifySignature: string;
+      signatureValid: string;
+      signatureInvalid: string;
+      signToken: string;
+      statusValid: string;
+      statusExpired: string;
+      statusNotYetValid: string;
+      statusNoExpiry: string;
+    };
+    json: {
+      modeFormat: string;
+      modeTree: string;
+      modePath: string;
+      modeTypes: string;
+      indent: string;
+      sortKeys: string;
+      jsonPathPlaceholder: string;
+      targetLanguage: string;
+      rootName: string;
+    };
+    cron: {
+      buildExpression: string;
+      parseExpression: string;
+      generatedExpression: string;
+      description: string;
+      nextRuns: string;
+      schedule: string;
+      useExpression: string;
+      minute: string;
+      hour: string;
+      day: string;
+      month: string;
+      interval: string;
+      weekdays: string;
+    };
+    date: {
+      date: string;
+      time: string;
+      timestampInput: string;
+      timeZone: string;
+      nowButton: string;
+    };
+    hash: {
+      hmacSecret: string;
+      hmacPlaceholder: string;
+      dropFileTitle: string;
+      dropFileHint: string;
+      fileDigests: string;
+    };
+    base64: {
+      altchars: string;
+      uploadFile: string;
+      imagePreview: string;
+    };
+    http: {
+      importCurl: string;
+      importCurlPlaceholder: string;
+      applyCurl: string;
+      method: string;
+      url: string;
+      headers: string;
+      addHeader: string;
+      body: string;
+      basicAuth: string;
+      timeout: string;
+      outputFile: string;
+      followRedirects: string;
+      skipTls: string;
+      compressed: string;
+    };
+    urlBuilder: {
+      fullUrl: string;
+      protocol: string;
+      hostname: string;
+      port: string;
+      pathname: string;
+      hash: string;
+      username: string;
+      password: string;
+      queryParams: string;
+      addParam: string;
+      parsedJson: string;
+    };
+    cidr: {
+      cidrInput: string;
+      networkInfo: string;
+      binaryView: string;
+    };
+    chmod: {
+      octal: string;
+      symbolic: string;
+      command: string;
+      owner: string;
+      group: string;
+      publicLabel: string;
+      special: string;
+      read: string;
+      write: string;
+      execute: string;
+      targetPath: string;
+    };
+    cliBuilder: {
+      tool: string;
+      targetOs: string;
+      docs: string;
+      repo: string;
+      generatedCommand: string;
+      flagReference: string;
+    };
+    cert: {
+      website: string;
+      port: string;
+      retrieve: string;
+      retrieving: string;
+      pemLabel: string;
+      pemPlaceholder: string;
+    };
+    ssh: {
+      algorithm: string;
+      keyLength: string;
+      comment: string;
+      passphrase: string;
+      generateButton: string;
+      generating: string;
+      publicKey: string;
+      privateKey: string;
+      localNotice: string;
     };
   };
 }
