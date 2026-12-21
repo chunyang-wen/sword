@@ -21,6 +21,7 @@ import {
   type WebFormatMode,
 } from "../utils";
 import { jsonToGoStruct, jsonToTypeScript, jsonToZod, queryJsonPath } from "../utils-extra";
+import { processSvg } from "../utils-tools";
 
 /* =========================================================================
  * JSON Workbench (Format / Minify / Sort / Tree / JSONPath / TS-Zod-Go)
@@ -630,6 +631,105 @@ export function CronTool() {
 
       <div className="compact-output">
         <Output label={t("toolDetails.cron.nextRuns")} result={upcomingRuns} showChain={false} />
+      </div>
+    </div>
+  );
+}
+
+/* =========================================================================
+ * SVG Optimizer, Live Preview, CSS Data URI & React JSX
+ * ========================================================================= */
+
+const SVG_SAMPLE = `<?xml version="1.0" encoding="UTF-8"?>
+<!-- DevUtils sample icon -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#45f0d1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+</svg>`;
+
+export function SvgTools() {
+  const { t } = useI18n();
+  const [input, setInput] = useToolInput("svg-tools", SVG_SAMPLE);
+  const [componentName, setComponentName] = useState("BoltIcon");
+  const [tab, setTab] = useState<"optimized" | "dataUri" | "jsx">("optimized");
+  const [bgMode, setBgMode] = useState<"checker" | "dark" | "light">("checker");
+
+  const result = useMemo(() => processSvg(input, componentName), [input, componentName]);
+
+  const activeOutput = result.ok
+    ? tab === "optimized"
+      ? result.value.optimized
+      : tab === "dataUri"
+        ? `/* Data URI */\n${result.value.dataUri}\n\n/* CSS */\n${result.value.cssBackground}`
+        : result.value.jsx
+    : "";
+
+  return (
+    <div className="stacked-tool">
+      <div className="options-panel horizontal-wrap">
+        <div className="option-item">
+          <span className="option-label">Export</span>
+          <Segmented
+            className="ant-control compact-segmented"
+            block
+            size="large"
+            value={tab}
+            onChange={(val) => setTab(val as typeof tab)}
+            options={[
+              { value: "optimized", label: t("toolDetails.svg.optimized") },
+              { value: "dataUri", label: t("toolDetails.svg.dataUri") },
+              { value: "jsx", label: t("toolDetails.svg.jsx") },
+            ]}
+          />
+        </div>
+        <div className="option-item" style={{ maxWidth: 260 }}>
+          <span className="option-label">{t("toolDetails.svg.bgToggle")}</span>
+          <Segmented
+            className="ant-control compact-segmented"
+            block
+            size="large"
+            value={bgMode}
+            onChange={(val) => setBgMode(val as typeof bgMode)}
+            options={[
+              { value: "checker", label: "Grid" },
+              { value: "dark", label: t("common.dark") },
+              { value: "light", label: t("common.light") },
+            ]}
+          />
+        </div>
+        {tab === "jsx" && (
+          <label className="field" style={{ flex: "0 1 200px" }}>
+            <span>{t("toolDetails.svg.componentName")}</span>
+            <input value={componentName} onChange={(e) => setComponentName(e.target.value)} placeholder="BoltIcon" />
+          </label>
+        )}
+        {result.ok && result.value.originalBytes > 0 && (
+          <span className="status-pill badge-success" style={{ alignSelf: "center" }}>
+            {result.value.originalBytes} B → {result.value.optimizedBytes} B ({result.value.savedPercent} saved)
+          </span>
+        )}
+      </div>
+
+      <div className="tool-grid two">
+        <TextArea label="SVG" value={input} setValue={setInput} sample={SVG_SAMPLE} allowFile />
+        <div className="preview-stack">
+          <div className="output-block">
+            <div className="output-bar">
+              <span>{t("common.preview")}</span>
+            </div>
+            <div className={`svg-preview-box svg-bg-${bgMode}`}>
+              {result.ok && result.value.dataUri ? (
+                <img src={result.value.dataUri} alt="SVG preview" />
+              ) : (
+                <span className="qr-placeholder-text">{result.ok ? "Paste SVG markup" : result.error}</span>
+              )}
+            </div>
+          </div>
+          <Output
+            label={tab === "jsx" ? t("toolDetails.svg.jsx") : tab === "dataUri" ? t("toolDetails.svg.dataUri") : t("toolDetails.svg.optimized")}
+            result={result.ok ? { ok: true, value: activeOutput } : result}
+            downloadName={tab === "jsx" ? `${componentName || "Icon"}.tsx` : "optimized.svg"}
+          />
+        </div>
       </div>
     </div>
   );

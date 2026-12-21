@@ -91,9 +91,45 @@ export const en: TranslationSchema = {
       title: "Basic Info",
       subtitle: "Inspect IP, location, browser, and device metrics",
     },
+    "keycode-inspector": {
+      title: "Keycode Inspector",
+      subtitle: "Press any key to inspect event.key, code, keyCode, and modifiers",
+    },
     "json-yaml": {
       title: "JSON ⇄ YAML",
       subtitle: "Convert payloads between formats",
+    },
+    "json-xml": {
+      title: "JSON ⇄ XML",
+      subtitle: "Convert structured documents between JSON and XML",
+    },
+    "env-converter": {
+      title: ".env Converter",
+      subtitle: "Convert .env files to JSON, Docker, Shell, K8s ConfigMap/Secret, or masked output",
+    },
+    "byte-size-converter": {
+      title: "Byte Size",
+      subtitle: "Convert SI/IEC storage units and estimate network transfer times",
+    },
+    "case-converter": {
+      title: "Case Converter",
+      subtitle: "Convert identifiers across camelCase, snake_case, kebab-case, PascalCase, and more",
+    },
+    "svg-tools": {
+      title: "SVG Optimizer",
+      subtitle: "Preview, optimize SVG markup, and export CSS Data URI or React JSX",
+    },
+    "gzip-coder": {
+      title: "Gzip / Deflate",
+      subtitle: "Compress and decompress text payloads with native Web Streams",
+    },
+    "aes-crypto": {
+      title: "AES-256-GCM",
+      subtitle: "Encrypt and decrypt text locally with a passphrase via WebCrypto",
+    },
+    "docker-compose-converter": {
+      title: "Docker ⇄ Compose",
+      subtitle: "Convert docker run commands to compose.yaml and back",
     },
     "number-base": {
       title: "Number Base",
@@ -473,6 +509,49 @@ export const en: TranslationSchema = {
       publicKey: "Public Key",
       privateKey: "Private Key",
       localNotice: "Keys are generated fully locally in your browser. No private keys or comments are ever sent to a server.",
+    },
+    env: {
+      format: "Output Format",
+      resourceName: "K8s Resource Name",
+      modeFromEnv: ".env → Export / Mask",
+      modeFromJson: "JSON → .env",
+    },
+    byteSize: {
+      value: "Size",
+      unit: "Unit",
+      siUnits: "SI Decimal (1000)",
+      iecUnits: "IEC Binary (1024)",
+      transferTimes: "Estimated Transfer Time",
+    },
+    gzip: {
+      compress: "Compress",
+      decompress: "Decompress",
+      algorithm: "Format",
+      encoding: "Binary Encoding",
+      stats: "Compression Stats",
+    },
+    aes: {
+      encrypt: "Encrypt",
+      decrypt: "Decrypt",
+      passphrase: "Passphrase",
+      passphrasePlaceholder: "Enter secret passphrase...",
+      runEncrypt: "Encrypt Locally",
+      runDecrypt: "Decrypt Locally",
+      localHint: "Uses WebCrypto PBKDF2-SHA256 (100k iterations) + AES-256-GCM with random salt & IV. Nothing leaves your browser.",
+    },
+    svg: {
+      componentName: "React Component Name",
+      optimized: "Optimized SVG",
+      dataUri: "CSS & Data URI",
+      jsx: "React JSX",
+      bgToggle: "Preview Background",
+    },
+    keycode: {
+      promptTitle: "Press any key or shortcut...",
+      promptSubtitle: "Focus this window and press keys to inspect KeyboardEvent properties in real time.",
+      history: "Recent Keystrokes",
+      snippet: "JavaScript Event Check",
+      modifiers: "Modifiers",
     },
   },
 };

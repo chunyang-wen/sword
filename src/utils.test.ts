@@ -67,6 +67,21 @@ import {
   parseCurlCommand,
   queryJsonPath,
 } from "./utils-extra";
+import {
+  aesDecryptText,
+  aesEncryptText,
+  composeToDockerRun,
+  compressText,
+  convertAllCases,
+  convertByteSize,
+  decompressText,
+  dockerRunToCompose,
+  exportEnv,
+  jsonToEnv,
+  jsonToXml,
+  processSvg,
+  xmlToJson,
+} from "./utils-tools";
 
 describe("formatJson", () => {
   it("pretty prints JSON", () => {
@@ -455,5 +470,106 @@ describe("generateSshKeyPair", () => {
       expect(result.value.publicKey).toContain("test-rsa@example.com");
       expect(result.value.privateKey).toContain("-----BEGIN RSA PRIVATE KEY-----");
     }
+  });
+});
+
+describe("additional developer tools", () => {
+  it("converts identifiers across all naming cases", () => {
+    const res = convertAllCases("getUserProfileById");
+    expect(res.snake_case).toBe("get_user_profile_by_id");
+    expect(res["kebab-case"]).toBe("get-user-profile-by-id");
+    expect(res.SCREAMING_SNAKE_CASE).toBe("GET_USER_PROFILE_BY_ID");
+    expect(res.PascalCase).toBe("GetUserProfileById");
+    expect(res["dot.case"]).toBe("get.user.profile.by.id");
+  });
+
+  it("converts .env files to JSON, K8s Secret, masked .env, and back from JSON", () => {
+    const env = '# comment\nPORT=8080\nAPI_KEY="sk_live_secret_1234"';
+    const asJson = exportEnv(env, "json");
+    expect(asJson.ok && JSON.parse(asJson.value)).toEqual({ PORT: "8080", API_KEY: "sk_live_secret_1234" });
+
+    const masked = exportEnv(env, "masked");
+    expect(masked.ok && masked.value).toContain("API_KEY=sk••••34");
+    expect(masked.ok && masked.value).not.toContain("secret");
+
+    const k8s = exportEnv(env, "k8s-secret", "my-sec");
+    expect(k8s.ok && k8s.value).toContain("kind: Secret");
+
+    const back = jsonToEnv('{"PORT":8080,"NOTE":"hello world"}');
+    expect(back).toEqual({ ok: true, value: 'PORT=8080\nNOTE="hello world"' });
+  });
+
+  it("converts byte sizes across SI/IEC and calculates transfer times", () => {
+    const res = convertByteSize("1", "GiB");
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.value.iec.MiB).toBe("1024");
+      expect(res.value.transfers.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("round-trips JSON <-> XML", () => {
+    const xml = jsonToXml('{"app":{"@version":"2","name":"DevUtils","active":true}}');
+    expect(xml.ok && xml.value).toContain('<app version="2">');
+    if (xml.ok) {
+      const json = xmlToJson(xml.value);
+      expect(json.ok && JSON.parse(json.value)).toEqual({
+        app: { "@version": "2", name: "DevUtils", active: true },
+      });
+    }
+  });
+
+  it("compresses and decompresses text with gzip and deflate", async () => {
+    const sample = "DevUtils Web compression test ".repeat(10);
+    const compressed = await compressText(sample, "gzip", "base64");
+    expect(compressed.ok).toBe(true);
+    if (compressed.ok) {
+      expect(compressed.value.compressedBytes).toBeLessThan(compressed.value.originalBytes);
+      const decompressed = await decompressText(compressed.value.encoded, "gzip", "base64");
+      expect(decompressed.ok && decompressed.value.text).toBe(sample);
+    }
+  });
+
+  it("encrypts and decrypts text locally with AES-256-GCM", async () => {
+    const encrypted = await aesEncryptText("Top Secret 秘密", "strong-passphrase");
+    expect(encrypted.ok).toBe(true);
+    if (encrypted.ok) {
+      expect(encrypted.value.startsWith("devutils-aes-v1:")).toBe(true);
+      const decrypted = await aesDecryptText(encrypted.value, "strong-passphrase");
+      expect(decrypted).toEqual({ ok: true, value: "Top Secret 秘密" });
+      const wrong = await aesDecryptText(encrypted.value, "wrong-passphrase");
+      expect(wrong.ok).toBe(false);
+    }
+  });
+
+  it("converts docker run <-> compose.yaml", () => {
+    const compose = dockerRunToCompose("docker run -d --name api -p 3000:3000 -e NODE_ENV=prod -v ./data:/data node:22-alpine");
+    expect(compose.ok).toBe(true);
+    if (compose.ok) {
+      expect(compose.value).toContain("image: node:22-alpine");
+      expect(compose.value).toContain("3000:3000");
+      const back = composeToDockerRun(compose.value);
+      expect(back.ok && back.value).toContain("docker run -d");
+      expect(back.ok && back.value).toContain("node:22-alpine");
+    }
+  });
+
+  it("optimizes SVG and converts to Data URI and React JSX", () => {
+    const res = processSvg('<!-- c --><svg viewBox="0 0 24 24" stroke-width="2" class="icon"><path d="M0 0h24" /></svg>', "TestIcon");
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.value.optimized).not.toContain("<!-- c -->");
+      expect(res.value.dataUri).toContain("data:image/svg+xml,");
+      expect(res.value.jsx).toContain("strokeWidth=");
+      expect(res.value.jsx).toContain("className=");
+      expect(res.value.jsx).toContain("export function TestIcon");
+    }
+  });
+
+  it("auto-detects new tool inputs", () => {
+    expect(detectInputTools("docker run -p 80:80 nginx")[0]?.toolId).toBe("docker-compose-converter");
+    expect(detectInputTools('<svg viewBox="0 0 10 10"></svg>')[0]?.toolId).toBe("svg-tools");
+    expect(detectInputTools("PORT=3000\nNODE_ENV=dev")[0]?.toolId).toBe("env-converter");
+    expect(detectInputTools("devutils-aes-v1:AAAA")[0]?.toolId).toBe("aes-crypto");
   });
 });

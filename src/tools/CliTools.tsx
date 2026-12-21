@@ -3,7 +3,7 @@ import { AutoComplete, Input, Segmented, Select } from "antd";
 import { ChevronDown, ExternalLink } from "lucide-react";
 import { useI18n } from "../i18n";
 import { useToolInput } from "../context/ToolTransferContext";
-import { CopyButton, Output } from "../components/ToolChrome";
+import { CopyButton, DualTransform, Output } from "../components/ToolChrome";
 import { fetchLocalCheatsheet, parseCheatsheetMarkdown, type ParsedCheatsheet } from "../utils";
 import {
   chmodToOctal,
@@ -13,6 +13,7 @@ import {
   shellQuote,
   type ChmodState,
 } from "../utils-extra";
+import { composeToDockerRun, dockerRunToCompose } from "../utils-tools";
 
 /* =========================================================================
  * 1. CLI Cheatsheet (Click-to-copy per snippet + description search)
@@ -893,5 +894,30 @@ export function ChmodCalculatorTool() {
         />
       </div>
     </div>
+  );
+}
+
+/* =========================================================================
+ * 4. Docker run <-> compose.yaml Converter
+ * ========================================================================= */
+
+const DOCKER_RUN_SAMPLE = `docker run -d \\
+  --name web-app \\
+  -p 8080:80 \\
+  -e NODE_ENV=production \\
+  -v ./html:/usr/share/nginx/html:ro \\
+  --restart unless-stopped \\
+  nginx:alpine`;
+
+export function DockerComposeTool() {
+  return (
+    <DualTransform
+      toolId="docker-compose-converter"
+      titleA="docker run"
+      titleB="compose.yaml"
+      sample={DOCKER_RUN_SAMPLE}
+      toB={dockerRunToCompose}
+      toA={composeToDockerRun}
+    />
   );
 }

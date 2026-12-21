@@ -91,9 +91,45 @@ export const zhCN: TranslationSchema = {
       title: "基础信息",
       subtitle: "查看 IP、地理位置、浏览器及设备软硬件信息",
     },
+    "keycode-inspector": {
+      title: "键盘事件检查器",
+      subtitle: "按下任意按键实时查看 event.key、code、keyCode 与修饰键状态",
+    },
     "json-yaml": {
       title: "JSON ⇄ YAML",
       subtitle: "在 JSON 与 YAML 数据格式之间相互转换",
+    },
+    "json-xml": {
+      title: "JSON ⇄ XML",
+      subtitle: "在 JSON 与 XML 结构化文档之间双向转换",
+    },
+    "env-converter": {
+      title: ".env 环境变量转换",
+      subtitle: "将 .env 转为 JSON、Docker、Shell、K8s ConfigMap/Secret 或脱敏分享",
+    },
+    "byte-size-converter": {
+      title: "字节容量与传输耗时",
+      subtitle: "SI/IEC 存储单位换算并估算不同带宽下的网络传输耗时",
+    },
+    "case-converter": {
+      title: "命名风格转换",
+      subtitle: "一键转换为 camelCase、snake_case、kebab-case、PascalCase 等 11 种命名",
+    },
+    "svg-tools": {
+      title: "SVG 优化与 JSX",
+      subtitle: "本地预览、精简 SVG 代码并导出 CSS Data URI 或 React JSX 组件",
+    },
+    "gzip-coder": {
+      title: "Gzip / Deflate 压缩",
+      subtitle: "使用浏览器原生 Web Streams 压缩/解压 Base64 与 Hex 文本载荷",
+    },
+    "aes-crypto": {
+      title: "AES-256-GCM 加解密",
+      subtitle: "基于 WebCrypto 在本地使用口令进行对称加密与解密",
+    },
+    "docker-compose-converter": {
+      title: "Docker ⇄ Compose",
+      subtitle: "将 docker run 命令与 compose.yaml 配置互相转换",
     },
     "number-base": {
       title: "进制转换",
@@ -473,6 +509,49 @@ export const zhCN: TranslationSchema = {
       publicKey: "公钥",
       privateKey: "私钥",
       localNotice: "密钥完全在您的浏览器本地生成，任何私钥或注释都不会发送到服务器。",
+    },
+    env: {
+      format: "导出格式",
+      resourceName: "K8s 资源名称",
+      modeFromEnv: ".env → 导出 / 脱敏",
+      modeFromJson: "JSON → .env",
+    },
+    byteSize: {
+      value: "大小",
+      unit: "单位",
+      siUnits: "SI 十进制 (1000)",
+      iecUnits: "IEC 二进制 (1024)",
+      transferTimes: "网络传输耗时估算",
+    },
+    gzip: {
+      compress: "压缩",
+      decompress: "解压",
+      algorithm: "压缩算法",
+      encoding: "二进制编码",
+      stats: "压缩统计",
+    },
+    aes: {
+      encrypt: "加密",
+      decrypt: "解密",
+      passphrase: "密钥口令",
+      passphrasePlaceholder: "输入加密/解密口令...",
+      runEncrypt: "本地加密",
+      runDecrypt: "本地解密",
+      localHint: "采用 WebCrypto PBKDF2-SHA256 (10万次迭代) + AES-256-GCM 与随机盐/IV，数据绝不离开浏览器。",
+    },
+    svg: {
+      componentName: "React 组件名",
+      optimized: "优化后 SVG",
+      dataUri: "CSS & Data URI",
+      jsx: "React JSX",
+      bgToggle: "预览背景",
+    },
+    keycode: {
+      promptTitle: "请按下任意按键或组合键...",
+      promptSubtitle: "聚焦此页面后敲击键盘，即可实时查看 KeyboardEvent 各项属性。",
+      history: "最近按键记录",
+      snippet: "JavaScript 按键判断代码",
+      modifiers: "修饰键状态",
     },
   },
 };

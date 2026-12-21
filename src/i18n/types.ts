@@ -314,5 +314,48 @@ export interface TranslationSchema {
       privateKey: string;
       localNotice: string;
     };
+    env: {
+      format: string;
+      resourceName: string;
+      modeFromEnv: string;
+      modeFromJson: string;
+    };
+    byteSize: {
+      value: string;
+      unit: string;
+      siUnits: string;
+      iecUnits: string;
+      transferTimes: string;
+    };
+    gzip: {
+      compress: string;
+      decompress: string;
+      algorithm: string;
+      encoding: string;
+      stats: string;
+    };
+    aes: {
+      encrypt: string;
+      decrypt: string;
+      passphrase: string;
+      passphrasePlaceholder: string;
+      runEncrypt: string;
+      runDecrypt: string;
+      localHint: string;
+    };
+    svg: {
+      componentName: string;
+      optimized: string;
+      dataUri: string;
+      jsx: string;
+      bgToggle: string;
+    };
+    keycode: {
+      promptTitle: string;
+      promptSubtitle: string;
+      history: string;
+      snippet: string;
+      modifiers: string;
+    };
   };
 }

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Select } from "antd";
-import { Check, Download, FileUp, ShieldAlert, ShieldCheck, Upload } from "lucide-react";
+import { Segmented, Select } from "antd";
+import { Check, Download, FileUp, Lock, ShieldAlert, ShieldCheck, Unlock, Upload } from "lucide-react";
 import QRCode from "qrcode";
 import jsQR from "jsqr";
 import { useI18n } from "../i18n";
@@ -26,6 +26,14 @@ import {
   verifyJwtHmac,
   type Result,
 } from "../utils";
+import {
+  aesDecryptText,
+  aesEncryptText,
+  compressText,
+  decompressText,
+  type BinaryEncodingKind,
+  type CompressionFormatKind,
+} from "../utils-tools";
 
 export function UrlCoderTool() {
   return (
@@ -532,6 +540,205 @@ export function CertificateTool() {
           placeholder={t("toolDetails.cert.pemPlaceholder")}
           allowFile
         />
+        <Output result={result} />
+      </div>
+    </div>
+  );
+}
+
+/* =========================================================================
+ * Gzip / Deflate Compressor & Decompressor (Native Web Streams)
+ * ========================================================================= */
+
+const GZIP_SAMPLE = '{"service":"devutils","status":"ok","items":["compress","decompress","gzip","deflate"]}';
+
+export function GzipTool() {
+  const { t } = useI18n();
+  const [mode, setMode] = useState<"compress" | "decompress">("compress");
+  const [format, setFormat] = useState<CompressionFormatKind>("gzip");
+  const [encoding, setEncoding] = useState<BinaryEncodingKind>("base64");
+  const [input, setInput] = useToolInput("gzip-coder", GZIP_SAMPLE);
+  const [output, setOutput] = useState<Result<string>>({ ok: true, value: "" });
+  const [stats, setStats] = useState<string>("");
+
+  // Auto-switch to decompress if user transferred a Base64 gzip header (H4sI...)
+  useEffect(() => {
+    if (/^H4sI[A-Za-z0-9+/=_-]{8,}$/.test(input.trim())) {
+      setMode("decompress");
+      setFormat("gzip");
+      setEncoding("base64");
+    }
+  }, [input]);
+
+  useEffect(() => {
+    let canceled = false;
+    const run = async () => {
+      if (!input.trim()) {
+        if (!canceled) {
+          setOutput({ ok: true, value: "" });
+          setStats("");
+        }
+        return;
+      }
+      if (mode === "compress") {
+        const res = await compressText(input, format, encoding);
+        if (canceled) return;
+        if (res.ok) {
+          setOutput({ ok: true, value: res.value.encoded });
+          setStats(`${res.value.originalBytes} B → ${res.value.compressedBytes} B (${res.value.ratio} saved)`);
+        } else {
+          setOutput(res);
+          setStats("");
+        }
+      } else {
+        const res = await decompressText(input, format, encoding);
+        if (canceled) return;
+        if (res.ok) {
+          setOutput({ ok: true, value: res.value.text });
+          setStats(`${res.value.compressedBytes} B → ${res.value.decompressedBytes} B`);
+        } else {
+          setOutput(res);
+          setStats("");
+        }
+      }
+    };
+    run();
+    return () => {
+      canceled = true;
+    };
+  }, [input, mode, format, encoding]);
+
+  return (
+    <div className="stacked-tool">
+      <div className="options-panel horizontal-wrap">
+        <div className="option-item">
+          <span className="option-label">Mode</span>
+          <Segmented
+            className="ant-control compact-segmented"
+            block
+            size="large"
+            value={mode}
+            onChange={(val) => setMode(val as "compress" | "decompress")}
+            options={[
+              { value: "compress", label: t("toolDetails.gzip.compress") },
+              { value: "decompress", label: t("toolDetails.gzip.decompress") },
+            ]}
+          />
+        </div>
+        <label className="field" style={{ flex: "0 1 180px" }}>
+          <span>{t("toolDetails.gzip.algorithm")}</span>
+          <Select
+            className="ant-control"
+            size="large"
+            value={format}
+            onChange={setFormat}
+            options={[
+              { value: "gzip", label: "Gzip" },
+              { value: "deflate", label: "Deflate (zlib)" },
+              { value: "deflate-raw", label: "Deflate Raw" },
+            ]}
+          />
+        </label>
+        <label className="field" style={{ flex: "0 1 160px" }}>
+          <span>{t("toolDetails.gzip.encoding")}</span>
+          <Select
+            className="ant-control"
+            size="large"
+            value={encoding}
+            onChange={setEncoding}
+            options={[
+              { value: "base64", label: "Base64" },
+              { value: "hex", label: "Hex" },
+            ]}
+          />
+        </label>
+        {stats && (
+          <span className="status-pill badge-success" style={{ alignSelf: "center" }}>
+            {stats}
+          </span>
+        )}
+      </div>
+
+      <div className="tool-grid two">
+        <TextArea label={t("common.input")} value={input} setValue={setInput} sample={GZIP_SAMPLE} allowFile />
+        <Output result={output} />
+      </div>
+    </div>
+  );
+}
+
+/* =========================================================================
+ * AES-256-GCM Local Encrypt / Decrypt (WebCrypto PBKDF2 + AES-GCM)
+ * ========================================================================= */
+
+export function AesCryptoTool() {
+  const { t } = useI18n();
+  const [mode, setMode] = useState<"encrypt" | "decrypt">("encrypt");
+  const [passphrase, setPassphrase] = useState("");
+  const [input, setInput] = useToolInput("aes-crypto", "Secret API token or sensitive note");
+  const [result, setResult] = useState<Result<string>>({ ok: true, value: "" });
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (input.trim().startsWith("devutils-aes-v1:")) {
+      setMode("decrypt");
+    }
+  }, [input]);
+
+  const handleRun = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setBusy(true);
+    try {
+      const next =
+        mode === "encrypt" ? await aesEncryptText(input, passphrase) : await aesDecryptText(input, passphrase);
+      setResult(next);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="stacked-tool">
+      <div className="privacy-strip" style={{ margin: 0 }}>
+        <Check size={18} />
+        <span>{t("toolDetails.aes.localHint")}</span>
+      </div>
+
+      <form className="controls-panel horizontal" onSubmit={handleRun}>
+        <div className="option-item" style={{ maxWidth: 260 }}>
+          <span className="option-label">Mode</span>
+          <Segmented
+            className="ant-control compact-segmented"
+            block
+            size="large"
+            value={mode}
+            onChange={(val) => {
+              setMode(val as "encrypt" | "decrypt");
+              setResult({ ok: true, value: "" });
+            }}
+            options={[
+              { value: "encrypt", label: t("toolDetails.aes.encrypt") },
+              { value: "decrypt", label: t("toolDetails.aes.decrypt") },
+            ]}
+          />
+        </div>
+        <label className="field wide-field">
+          <span>{t("toolDetails.aes.passphrase")}</span>
+          <input
+            type="password"
+            value={passphrase}
+            onChange={(e) => setPassphrase(e.target.value)}
+            placeholder={t("toolDetails.aes.passphrasePlaceholder")}
+          />
+        </label>
+        <button type="submit" className="primary-action flush" disabled={busy}>
+          {mode === "encrypt" ? <Lock size={15} /> : <Unlock size={15} />}
+          {busy ? t("common.loading") : mode === "encrypt" ? t("toolDetails.aes.runEncrypt") : t("toolDetails.aes.runDecrypt")}
+        </button>
+      </form>
+
+      <div className="tool-grid two">
+        <TextArea label={t("common.input")} value={input} setValue={setInput} allowFile />
         <Output result={result} />
       </div>
     </div>

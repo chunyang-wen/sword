@@ -758,11 +758,20 @@ export function detectInputTools(input: string): ToolSuggestion[] {
   if (/^-----BEGIN CERTIFICATE-----/.test(trimmed)) {
     add("certificate-decoder", "PEM X.509 Certificate", 100);
   }
+  if (/^devutils-aes-v1:/.test(trimmed)) {
+    add("aes-crypto", "AES-256-GCM Encrypted Token", 100);
+  }
   if (/^[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]*$/.test(trimmed)) {
     add("jwt-decoder", "JSON Web Token (JWT)", 98);
   }
+  if (/^docker\s+(?:container\s+)?run\s+/i.test(trimmed)) {
+    add("docker-compose-converter", "Docker run command", 97);
+  }
   if (/^curl\s+/i.test(trimmed)) {
     add("cli-builder", "cURL HTTP request", 96);
+  }
+  if (/^H4sI[A-Za-z0-9+/=_-]{8,}$/.test(trimmed)) {
+    add("gzip-coder", "Base64 Gzip payload", 95);
   }
   if (/^(\d{1,3}\.){3}\d{1,3}\/\d{1,2}$/.test(trimmed)) {
     add("cidr-calculator", "IPv4 CIDR block", 95);
@@ -797,17 +806,27 @@ export function detectInputTools(input: string): ToolSuggestion[] {
       const parsed = JSON5.parse(trimmed);
       add("json-formatter", "JSON / JSON5 payload", 95);
       add("json-yaml", "Convert JSON to YAML", 75);
+      add("json-xml", "Convert JSON to XML", 70);
       if (Array.isArray(parsed)) add("json-csv", "Convert JSON array to CSV", 72);
     } catch {
       // not valid JSON
     }
   }
   if (/^<\?xml|^<[a-zA-Z][\w:-]*[\s>]/.test(trimmed) && trimmed.endsWith(">")) {
-    if (/<!doctype html|<html|<div|<p|<body|<h1/i.test(trimmed)) {
+    if (/<svg[\s>]/i.test(trimmed)) {
+      add("svg-tools", "SVG graphic", 96);
+    } else if (/<!doctype html|<html|<div|<p|<body|<h1/i.test(trimmed)) {
       add("html-preview", "HTML document", 88);
       add("web-formatter", "Format HTML", 80);
     } else {
       add("xml-formatter", "XML document", 88);
+      add("json-xml", "Convert XML to JSON", 82);
+    }
+  }
+  if (/^(?:export\s+)?[A-Z][A-Z0-9_]*=.+$/m.test(trimmed) && trimmed.includes("=")) {
+    const lines = trimmed.split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith("#"));
+    if (lines.length >= 1 && lines.every((l) => /^(?:export\s+)?[A-Za-z_][A-Za-z0-9_.-]*=/.test(l.trim()))) {
+      add("env-converter", ".env configuration", 91);
     }
   }
   if (/^\s*(SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|WITH)\b/i.test(trimmed)) {
@@ -819,11 +838,17 @@ export function detectInputTools(input: string): ToolSuggestion[] {
   if (/^(data:[^;]+;base64,)?[A-Za-z0-9+/=_-]{16,}$/.test(trimmed) && !/\s/.test(trimmed) && trimmed.length % 4 === 0) {
     add("base64-coder", "Base64 string", 74);
   }
+  if (/^services:\s*$/m.test(trimmed) && /image:/m.test(trimmed)) {
+    add("docker-compose-converter", "Docker Compose YAML", 93);
+  }
   if (/^\w[\w-]*:\s+\S/m.test(trimmed) && trimmed.includes("\n") && !trimmed.startsWith("{")) {
     add("json-yaml", "YAML document", 76);
   }
   if (/^#{1,3}\s+.+/m.test(trimmed)) {
     add("markdown-preview", "Markdown document", 74);
+  }
+  if (/^[a-zA-Z][a-zA-Z0-9_-]{3,80}$/.test(trimmed) && (/[_-]/.test(trimmed) || (/[a-z]/.test(trimmed) && /[A-Z]/.test(trimmed)))) {
+    add("case-converter", "Convert identifier casing", 65);
   }
 
   return suggestions.sort((a, b) => b.confidence - a.confidence).slice(0, 5);

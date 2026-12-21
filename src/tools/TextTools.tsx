@@ -13,6 +13,7 @@ import {
   textToolkit,
   type DiffChunk,
 } from "../utils";
+import { convertAllCases } from "../utils-tools";
 
 const casingOptions = [
   { value: "none", label: "Keep" },
@@ -99,6 +100,35 @@ export function StringInspectorTool() {
     <div className="tool-grid two">
       <TextArea label={t("common.input")} value={input} setValue={setInput} sample={sample} allowFile />
       <Output result={{ ok: true, value: inspected }} label={t("common.output")} />
+    </div>
+  );
+}
+
+export function CaseConverterTool() {
+  const { t } = useI18n();
+  const sample = "getUserProfileById\nhttp_response_status_code\nkebab-case-example";
+  const [input, setInput] = useToolInput("case-converter", sample);
+  const variants = useMemo(() => convertAllCases(input), [input]);
+
+  return (
+    <div className="tool-grid two">
+      <TextArea label={t("common.input")} value={input} setValue={setInput} sample={sample} allowFile />
+      <div className="options-panel" style={{ marginBottom: 0 }}>
+        <div className="field-header">
+          <span>{t("common.output")}</span>
+        </div>
+        <div className="case-grid">
+          {Object.entries(variants).map(([label, value]) => (
+            <div key={label} className="case-row">
+              <div className="case-row-head">
+                <span>{label}</span>
+                <CopyButton value={value} />
+              </div>
+              <pre>{value || "—"}</pre>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

@@ -90,7 +90,12 @@ const CHAIN_TARGETS = [
   "json-formatter",
   "json-yaml",
   "json-csv",
+  "json-xml",
+  "env-converter",
+  "case-converter",
   "base64-coder",
+  "gzip-coder",
+  "aes-crypto",
   "url-coder",
   "jwt-decoder",
   "hash-generator",
@@ -103,6 +108,8 @@ const CHAIN_TARGETS = [
   "date-converter",
   "url-parser-builder",
   "qr-coder",
+  "svg-tools",
+  "docker-compose-converter",
 ];
 
 export function SendToToolButton({ value }: { value: string }) {

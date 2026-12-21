@@ -28,14 +28,20 @@ const lazyTool = <T extends Record<string, React.ComponentType<any>>>(
   exportName: keyof T
 ) => lazy(() => loader().then((mod) => ({ default: mod[exportName] })));
 
+const KeycodeInspectorTool = lazyTool(() => import("./tools/GeneralTools"), "KeycodeInspectorTool");
+
 const JsonYamlTool = lazyTool(() => import("./tools/ConverterTools"), "JsonYamlTool");
 const JsonCsvTool = lazyTool(() => import("./tools/ConverterTools"), "JsonCsvTool");
+const JsonXmlTool = lazyTool(() => import("./tools/ConverterTools"), "JsonXmlTool");
+const EnvConverterTool = lazyTool(() => import("./tools/ConverterTools"), "EnvConverterTool");
 const NumberBaseTool = lazyTool(() => import("./tools/ConverterTools"), "NumberBaseTool");
 const DateTool = lazyTool(() => import("./tools/ConverterTools"), "DateTool");
 const UnitTool = lazyTool(() => import("./tools/ConverterTools"), "UnitTool");
+const ByteSizeTool = lazyTool(() => import("./tools/ConverterTools"), "ByteSizeTool");
 const ColorConverterTool = lazyTool(() => import("./tools/ConverterTools"), "ColorConverterTool");
 
 const TextToolkitTool = lazyTool(() => import("./tools/TextTools"), "TextToolkitTool");
+const CaseConverterTool = lazyTool(() => import("./tools/TextTools"), "CaseConverterTool");
 const StringInspectorTool = lazyTool(() => import("./tools/TextTools"), "StringInspectorTool");
 const TextDiffTool = lazyTool(() => import("./tools/TextTools"), "TextDiffTool");
 const RegexTool = lazyTool(() => import("./tools/TextTools"), "RegexTool");
@@ -46,6 +52,7 @@ const XmlFormatterTool = lazyTool(() => import("./tools/FormatterTools"), "XmlFo
 const WebFormatterTool = lazyTool(() => import("./tools/FormatterTools"), "WebFormatterTool");
 const MarkdownPreviewTool = lazyTool(() => import("./tools/FormatterTools"), "MarkdownPreviewTool");
 const HtmlPreviewTool = lazyTool(() => import("./tools/FormatterTools"), "HtmlPreviewTool");
+const SvgTools = lazyTool(() => import("./tools/FormatterTools"), "SvgTools");
 const CronTool = lazyTool(() => import("./tools/FormatterTools"), "CronTool");
 
 const QrTool = lazyTool(() => import("./tools/EncoderTools"), "QrTool");
@@ -54,6 +61,8 @@ const HtmlEntitiesTool = lazyTool(() => import("./tools/EncoderTools"), "HtmlEnt
 const BackslashEscapeTool = lazyTool(() => import("./tools/EncoderTools"), "BackslashEscapeTool");
 const HexAsciiTool = lazyTool(() => import("./tools/EncoderTools"), "HexAsciiTool");
 const Base64Tool = lazyTool(() => import("./tools/EncoderTools"), "Base64Tool");
+const GzipTool = lazyTool(() => import("./tools/EncoderTools"), "GzipTool");
+const AesCryptoTool = lazyTool(() => import("./tools/EncoderTools"), "AesCryptoTool");
 const JwtTool = lazyTool(() => import("./tools/EncoderTools"), "JwtTool");
 const CertificateTool = lazyTool(() => import("./tools/EncoderTools"), "CertificateTool");
 
@@ -74,6 +83,7 @@ const HttpRequestTool = lazyTool(() => import("./tools/NetworkTools"), "HttpRequ
 
 const CliCheatsheetTool = lazyTool(() => import("./tools/CliTools"), "CliCheatsheetTool");
 const CliCommandBuilderTool = lazyTool(() => import("./tools/CliTools"), "CliCommandBuilderTool");
+const DockerComposeTool = lazyTool(() => import("./tools/CliTools"), "DockerComposeTool");
 const ChmodCalculatorTool = lazyTool(() => import("./tools/CliTools"), "ChmodCalculatorTool");
 
 type Theme = "system" | "light" | "dark";
@@ -509,13 +519,18 @@ function ToolPage({ tool }: { tool: ToolDefinition }) {
 
 function ToolSwitch({ id }: { id: string }) {
   switch (id) {
+    case "keycode-inspector": return <KeycodeInspectorTool />;
     case "json-yaml": return <JsonYamlTool />;
     case "json-csv": return <JsonCsvTool />;
+    case "json-xml": return <JsonXmlTool />;
+    case "env-converter": return <EnvConverterTool />;
     case "number-base": return <NumberBaseTool />;
     case "date-converter": return <DateTool />;
     case "unit-converter": return <UnitTool />;
+    case "byte-size-converter": return <ByteSizeTool />;
     case "color-converter": return <ColorConverterTool />;
     case "text-toolkit": return <TextToolkitTool />;
+    case "case-converter": return <CaseConverterTool />;
     case "string-inspector": return <StringInspectorTool />;
     case "text-diff": return <TextDiffTool />;
     case "regex-matching": return <RegexTool />;
@@ -525,6 +540,7 @@ function ToolSwitch({ id }: { id: string }) {
     case "web-formatter": return <WebFormatterTool />;
     case "markdown-preview": return <MarkdownPreviewTool />;
     case "html-preview": return <HtmlPreviewTool />;
+    case "svg-tools": return <SvgTools />;
     case "cron-job-parser": return <CronTool />;
     case "qr-coder": return <QrTool />;
     case "url-coder": return <UrlCoderTool />;
@@ -532,6 +548,8 @@ function ToolSwitch({ id }: { id: string }) {
     case "backslash-escape": return <BackslashEscapeTool />;
     case "hex-ascii": return <HexAsciiTool />;
     case "base64-coder": return <Base64Tool />;
+    case "gzip-coder": return <GzipTool />;
+    case "aes-crypto": return <AesCryptoTool />;
     case "jwt-decoder": return <JwtTool />;
     case "certificate-decoder": return <CertificateTool />;
     case "hash-generator": return <HashTool />;
@@ -549,6 +567,7 @@ function ToolSwitch({ id }: { id: string }) {
     case "cli-builder": return <HttpRequestTool />;
     case "cli-cheatsheet": return <CliCheatsheetTool />;
     case "cli-command-builder": return <CliCommandBuilderTool />;
+    case "docker-compose-converter": return <DockerComposeTool />;
     case "chmod-calculator": return <ChmodCalculatorTool />;
     default: return <div className="notice">Tool not found.</div>;
   }

@@ -4,7 +4,7 @@ import dayjs from "dayjs";
 import { ArrowLeftRight, Clock } from "lucide-react";
 import { useI18n } from "../i18n";
 import { useToolInput } from "../context/ToolTransferContext";
-import { DualTransform, Output, StructuredTool } from "../components/ToolChrome";
+import { DualTransform, Output, StructuredTool, TextArea } from "../components/ToolChrome";
 import {
   colorInfo,
   convertBase,
@@ -17,6 +17,16 @@ import {
   yamlToJson,
   type UnitCategory,
 } from "../utils";
+import {
+  byteUnits,
+  convertByteSize,
+  exportEnv,
+  jsonToEnv,
+  jsonToXml,
+  xmlToJson,
+  type ByteUnit,
+  type EnvExportFormat,
+} from "../utils-tools";
 
 const baseOptions = [
   { value: "10", label: "Dec" },
@@ -312,6 +322,177 @@ export function ColorConverterTool() {
         </div>
       </div>
       <Output result={result.ok ? { ok: true, value: result.value.output } : result} />
+    </div>
+  );
+}
+
+export function JsonXmlTool() {
+  return (
+    <DualTransform
+      toolId="json-xml"
+      titleA="JSON"
+      titleB="XML"
+      sample='{"project":{"@id":"1","name":"DevUtils","local":true,"tools":["JSON","XML","YAML"]}}'
+      toB={(val) => jsonToXml(val)}
+      toA={xmlToJson}
+    />
+  );
+}
+
+const ENV_SAMPLE = `# Application configuration
+NODE_ENV=production
+PORT=8080
+DATABASE_URL="postgres://admin:super_secret_pw@db.internal:5432/app"
+API_KEY=sk_live_9876543210abcdef`;
+
+export function EnvConverterTool() {
+  const { t } = useI18n();
+  const [mode, setMode] = useState<"from-env" | "from-json">("from-env");
+  const [format, setFormat] = useState<EnvExportFormat>("json");
+  const [resourceName, setResourceName] = useState("app-config");
+  const [envInput, setEnvInput] = useToolInput("env-converter", ENV_SAMPLE);
+  const [jsonInput, setJsonInput] = useState('{\n  "NODE_ENV": "production",\n  "PORT": "8080",\n  "API_KEY": "secret"\n}');
+
+  const result = useMemo(() => {
+    if (mode === "from-json") return jsonToEnv(jsonInput);
+    return exportEnv(envInput, format, resourceName);
+  }, [mode, envInput, jsonInput, format, resourceName]);
+
+  const downloadExt =
+    mode === "from-json"
+      ? ".env"
+      : format === "json"
+        ? "env.json"
+        : format === "shell"
+          ? "env.sh"
+          : format === "masked"
+            ? ".env.example"
+            : format === "docker-flags"
+              ? "docker-env.txt"
+              : "config.yaml";
+
+  return (
+    <div className="stacked-tool">
+      <div className="options-panel horizontal-wrap">
+        <div className="option-item">
+          <span className="option-label">Mode</span>
+          <Segmented
+            className="ant-control compact-segmented"
+            block
+            size="large"
+            value={mode}
+            onChange={(val) => setMode(val as "from-env" | "from-json")}
+            options={[
+              { value: "from-env", label: t("toolDetails.env.modeFromEnv") },
+              { value: "from-json", label: t("toolDetails.env.modeFromJson") },
+            ]}
+          />
+        </div>
+        {mode === "from-env" && (
+          <>
+            <label className="field" style={{ flex: "1 1 220px" }}>
+              <span>{t("toolDetails.env.format")}</span>
+              <Select
+                className="ant-control"
+                size="large"
+                value={format}
+                onChange={setFormat}
+                options={[
+                  { value: "json", label: "JSON Object" },
+                  { value: "masked", label: "Masked .env (Redact Secrets)" },
+                  { value: "shell", label: "Shell export statements" },
+                  { value: "docker-flags", label: "docker run -e flags" },
+                  { value: "docker-compose", label: "docker-compose environment" },
+                  { value: "k8s-configmap", label: "Kubernetes ConfigMap YAML" },
+                  { value: "k8s-secret", label: "Kubernetes Secret YAML (Base64)" },
+                ]}
+              />
+            </label>
+            {(format === "k8s-configmap" || format === "k8s-secret") && (
+              <label className="field" style={{ flex: "0 1 200px" }}>
+                <span>{t("toolDetails.env.resourceName")}</span>
+                <input value={resourceName} onChange={(e) => setResourceName(e.target.value)} placeholder="app-config" />
+              </label>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="tool-grid two">
+        {mode === "from-env" ? (
+          <TextArea label=".env" value={envInput} setValue={setEnvInput} sample={ENV_SAMPLE} allowFile />
+        ) : (
+          <TextArea label="JSON" value={jsonInput} setValue={setJsonInput} allowFile />
+        )}
+        <Output result={result} downloadName={downloadExt} />
+      </div>
+    </div>
+  );
+}
+
+export function ByteSizeTool() {
+  const { t } = useI18n();
+  const [value, setValue] = useToolInput("byte-size-converter", "1024");
+  const [unit, setUnit] = useState<ByteUnit>("MiB");
+  const result = useMemo(() => convertByteSize(value, unit), [value, unit]);
+
+  return (
+    <div className="stacked-tool">
+      <div className="controls-panel horizontal">
+        <label className="field wide-field">
+          <span>{t("toolDetails.byteSize.value")}</span>
+          <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="1024" />
+        </label>
+        <label className="field" style={{ flex: "0 1 180px" }}>
+          <span>{t("toolDetails.byteSize.unit")}</span>
+          <Select
+            className="ant-control"
+            size="large"
+            value={unit}
+            onChange={setUnit}
+            options={byteUnits.map((u) => ({ value: u, label: u }))}
+          />
+        </label>
+      </div>
+
+      {!result.ok ? (
+        <div className="error compact-error">{result.error}</div>
+      ) : (
+        <>
+          <div className="tool-grid two">
+            <Output
+              label={t("toolDetails.byteSize.siUnits")}
+              result={{
+                ok: true,
+                value: Object.entries({ bits: result.value.bits, ...result.value.si })
+                  .map(([k, v]) => `${k.padEnd(5, " ")} ${v}`)
+                  .join("\n"),
+              }}
+              showChain={false}
+            />
+            <Output
+              label={t("toolDetails.byteSize.iecUnits")}
+              result={{
+                ok: true,
+                value: Object.entries(result.value.iec)
+                  .map(([k, v]) => `${k.padEnd(5, " ")} ${v}`)
+                  .join("\n"),
+              }}
+              showChain={false}
+            />
+          </div>
+          <div className="compact-output">
+            <Output
+              label={t("toolDetails.byteSize.transferTimes")}
+              result={{
+                ok: true,
+                value: result.value.transfers.map((tr) => `${tr.speed.padEnd(28, " ")} ${tr.time}`).join("\n"),
+              }}
+              showChain={false}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 }

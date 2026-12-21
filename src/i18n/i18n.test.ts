@@ -50,7 +50,7 @@ describe("i18n system", () => {
   it("contains all tools in both en and zh-CN dictionaries", () => {
     const enTools = LOCALES.en.tools;
     const zhTools = LOCALES["zh-CN"].tools;
-    expect(tools.length).toBeGreaterThanOrEqual(41);
+    expect(tools.length).toBeGreaterThanOrEqual(50);
 
     for (const tool of tools) {
       expect(enTools[tool.id], `English tool missing for ${tool.id}`).toBeDefined();
