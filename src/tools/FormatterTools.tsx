@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Segmented, Select } from "antd";
 import JSON5 from "json5";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, Upload } from "lucide-react";
 import type { SqlLanguage } from "sql-formatter";
 import { useI18n } from "../i18n";
 import { useToolInput } from "../context/ToolTransferContext";
@@ -22,6 +22,7 @@ import {
 } from "../utils";
 import { jsonToGoStruct, jsonToTypeScript, jsonToZod, queryJsonPath } from "../utils-extra";
 import { processSvg } from "../utils-tools";
+import { jsonToJsonSchema, jsonToPydantic, jsonToRustSerde } from "../utils-pro";
 
 /* =========================================================================
  * JSON Workbench (Format / Minify / Sort / Tree / JSONPath / TS-Zod-Go)
@@ -70,7 +71,7 @@ export function JsonWorkbenchTool() {
   const [indent, setIndent] = useState<"2" | "4" | "tab" | "min">("2");
   const [sortKeys, setSortKeys] = useState(false);
   const [jsonPath, setJsonPath] = useState("$.items[*].name");
-  const [codeTarget, setCodeTarget] = useState<"ts" | "zod" | "go">("ts");
+  const [codeTarget, setCodeTarget] = useState<"ts" | "zod" | "schema" | "go" | "pydantic" | "rust">("ts");
   const [rootName, setRootName] = useState("Root");
 
   const parsedTree = useMemo(() => {
@@ -96,12 +97,26 @@ export function JsonWorkbenchTool() {
     if (mode === "types") {
       if (codeTarget === "ts") return jsonToTypeScript(input, rootName || "Root");
       if (codeTarget === "zod") return jsonToZod(input, rootName ? `${rootName[0].toLowerCase()}${rootName.slice(1)}Schema` : "rootSchema");
+      if (codeTarget === "schema") return jsonToJsonSchema(input, rootName || "Root");
+      if (codeTarget === "pydantic") return jsonToPydantic(input, rootName || "Root");
+      if (codeTarget === "rust") return jsonToRustSerde(input, rootName || "Root");
       return jsonToGoStruct(input, rootName || "Root");
     }
     return formatJson(input);
   }, [input, mode, indent, sortKeys, jsonPath, codeTarget, rootName]);
 
-  const downloadExt = mode === "types" ? (codeTarget === "go" ? "types.go" : "types.ts") : "formatted.json";
+  const downloadExt =
+    mode === "types"
+      ? codeTarget === "go"
+        ? "types.go"
+        : codeTarget === "pydantic"
+          ? "models.py"
+          : codeTarget === "rust"
+            ? "models.rs"
+            : codeTarget === "schema"
+              ? "schema.json"
+              : "types.ts"
+      : "formatted.json";
 
   return (
     <div className="stacked-tool">
@@ -170,7 +185,10 @@ export function JsonWorkbenchTool() {
                 options={[
                   { value: "ts", label: "TypeScript" },
                   { value: "zod", label: "Zod Schema" },
+                  { value: "schema", label: "JSON Schema" },
                   { value: "go", label: "Go Struct" },
+                  { value: "pydantic", label: "Python Pydantic" },
+                  { value: "rust", label: "Rust Serde" },
                 ]}
               />
             </label>
@@ -729,6 +747,196 @@ export function SvgTools() {
             result={result.ok ? { ok: true, value: activeOutput } : result}
             downloadName={tab === "jsx" ? `${componentName || "Icon"}.tsx` : "optimized.svg"}
           />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* =========================================================================
+ * Local Image Converter & Compressor (HTML5 Canvas)
+ * ========================================================================= */
+
+export function ImageTools() {
+  const { t } = useI18n();
+  const [sourceFile, setSourceFile] = useState<File | null>(null);
+  const [sourceMeta, setSourceMeta] = useState<{ width: number; height: number; size: number; name: string } | null>(null);
+  const [format, setFormat] = useState<"image/webp" | "image/jpeg" | "image/png">("image/webp");
+  const [quality, setQuality] = useState(82);
+  const [maxWidth, setMaxWidth] = useState(0);
+  const [outputInfo, setOutputInfo] = useState<{ url: string; size: number; width: number; height: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [dragActive, setDragActive] = useState(false);
+
+  useEffect(() => {
+    if (!sourceFile) return;
+    let canceled = false;
+    let createdOutUrl: string | null = null;
+    const srcUrl = URL.createObjectURL(sourceFile);
+
+    const process = async () => {
+      try {
+        const img = new Image();
+        img.src = srcUrl;
+        await img.decode();
+        if (canceled) return;
+
+        setSourceMeta({ width: img.naturalWidth, height: img.naturalHeight, size: sourceFile.size, name: sourceFile.name });
+
+        let targetW = img.naturalWidth;
+        let targetH = img.naturalHeight;
+        if (maxWidth > 0 && targetW > maxWidth) {
+          targetH = Math.round((targetH * maxWidth) / targetW);
+          targetW = maxWidth;
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("Canvas context unavailable.");
+        if (format === "image/jpeg") {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, targetW, targetH);
+        }
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, format, format === "image/png" ? undefined : quality / 100)
+        );
+        if (!blob || canceled) return;
+
+        createdOutUrl = URL.createObjectURL(blob);
+        setOutputInfo((prev) => {
+          if (prev?.url) URL.revokeObjectURL(prev.url);
+          return { url: createdOutUrl!, size: blob.size, width: targetW, height: targetH };
+        });
+        setError(null);
+      } catch (err) {
+        if (!canceled) setError(err instanceof Error ? err.message : "Failed to process image.");
+      } finally {
+        URL.revokeObjectURL(srcUrl);
+      }
+    };
+
+    process();
+    return () => {
+      canceled = true;
+      if (createdOutUrl) URL.revokeObjectURL(createdOutUrl);
+    };
+  }, [sourceFile, format, quality, maxWidth]);
+
+  const ext = format === "image/webp" ? "webp" : format === "image/jpeg" ? "jpg" : "png";
+  const baseName = sourceMeta?.name.replace(/\.[^.]+$/, "") || "image";
+  const savedPct =
+    sourceMeta && outputInfo && sourceMeta.size > 0
+      ? `${((1 - outputInfo.size / sourceMeta.size) * 100).toFixed(1)}%`
+      : "";
+
+  return (
+    <div className="stacked-tool">
+      <div className="controls-panel horizontal">
+        <label className="field" style={{ flex: "0 1 180px" }}>
+          <span>{t("toolDetails.imageTools.format")}</span>
+          <Select
+            className="ant-control"
+            size="large"
+            value={format}
+            onChange={setFormat}
+            options={[
+              { value: "image/webp", label: "WebP (Smallest)" },
+              { value: "image/jpeg", label: "JPEG" },
+              { value: "image/png", label: "PNG (Lossless)" },
+            ]}
+          />
+        </label>
+        <label className="field" style={{ flex: "1 1 200px" }}>
+          <span>{t("toolDetails.imageTools.quality")} ({quality}%)</span>
+          <input
+            type="range"
+            min={10}
+            max={100}
+            value={quality}
+            disabled={format === "image/png"}
+            onChange={(e) => setQuality(Number(e.target.value))}
+          />
+        </label>
+        <label className="field" style={{ flex: "0 1 200px" }}>
+          <span>{t("toolDetails.imageTools.maxWidth")}</span>
+          <input
+            type="number"
+            min={0}
+            max={8192}
+            value={maxWidth}
+            onChange={(e) => setMaxWidth(Math.max(0, Number(e.target.value) || 0))}
+          />
+        </label>
+      </div>
+
+      {error && <div className="error compact-error">{error}</div>}
+
+      <div className="tool-grid two">
+        <div className="field">
+          <div className="field-header">
+            <span>{t("common.input")}</span>
+          </div>
+          <div
+            className={`qr-upload-zone ${dragActive ? "drag-active" : ""}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragActive(true);
+            }}
+            onDragLeave={() => setDragActive(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragActive(false);
+              const file = e.dataTransfer.files?.[0];
+              if (file) setSourceFile(file);
+            }}
+          >
+            <input
+              type="file"
+              id="image-tools-input"
+              accept="image/*"
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) setSourceFile(file);
+                e.target.value = "";
+              }}
+            />
+            <label htmlFor="image-tools-input" className="qr-upload-label">
+              <Upload size={38} className="upload-icon" />
+              <strong>{t("toolDetails.imageTools.dropTitle")}</strong>
+              <span>{t("toolDetails.imageTools.dropSubtitle")}</span>
+              {sourceMeta && (
+                <em className="file-name-tag">
+                  {sourceMeta.name} ({sourceMeta.width}×{sourceMeta.height}, {(sourceMeta.size / 1024).toFixed(1)} KB)
+                </em>
+              )}
+            </label>
+          </div>
+        </div>
+
+        <div className="output-block">
+          <div className="output-bar">
+            <span>
+              {t("common.output")}
+              {outputInfo ? ` — ${outputInfo.width}×${outputInfo.height}, ${(outputInfo.size / 1024).toFixed(1)} KB (${savedPct} saved)` : ""}
+            </span>
+            {outputInfo && (
+              <a className="icon-button" href={outputInfo.url} download={`${baseName}.${ext}`} title={t("toolDetails.imageTools.downloadCompressed")}>
+                <Download size={16} />
+              </a>
+            )}
+          </div>
+          <div className="svg-preview-box svg-bg-checker" style={{ minHeight: 520 }}>
+            {outputInfo ? (
+              <img src={outputInfo.url} alt="Compressed preview" style={{ maxHeight: 460 }} />
+            ) : (
+              <span className="qr-placeholder-text">{t("toolDetails.imageTools.dropTitle")}</span>
+            )}
+          </div>
         </div>
       </div>
     </div>

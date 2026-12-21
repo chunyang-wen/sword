@@ -12,6 +12,8 @@ export const en: TranslationSchema = {
     pinFavorite: "Pin to favorites",
     unpinFavorite: "Remove from favorites",
     sendToTool: "Send to...",
+    inspectClipboard: "Inspect Clipboard",
+    clipboardEmpty: "No recognizable format detected in clipboard.",
     paste: "Paste",
     sample: "Sample",
     loadFile: "Load file",
@@ -91,6 +93,10 @@ export const en: TranslationSchema = {
       title: "Basic Info",
       subtitle: "Inspect IP, location, browser, and device metrics",
     },
+    "data-pipeline": {
+      title: "Data Pipeline",
+      subtitle: "CyberChef-style multi-step local recipe builder for chained transforms",
+    },
     "keycode-inspector": {
       title: "Keycode Inspector",
       subtitle: "Press any key to inspect event.key, code, keyCode, and modifiers",
@@ -98,6 +104,22 @@ export const en: TranslationSchema = {
     "json-yaml": {
       title: "JSON ⇄ YAML",
       subtitle: "Convert payloads between formats",
+    },
+    "json-toml": {
+      title: "JSON ⇄ TOML",
+      subtitle: "Convert Cargo.toml, pyproject.toml, and JSON payloads bidirectionally",
+    },
+    "list-comparer": {
+      title: "List / Set Comparer",
+      subtitle: "Compute intersection, difference, union, and symmetric diff of two lists",
+    },
+    "image-tools": {
+      title: "Image Compressor",
+      subtitle: "Resize, convert (PNG/JPEG/WebP), and compress images locally via Canvas",
+    },
+    "net-reference": {
+      title: "Ports & MIME",
+      subtitle: "Searchable reference for well-known TCP/UDP ports and MIME types",
     },
     "json-xml": {
       title: "JSON ⇄ XML",
@@ -552,6 +574,35 @@ export const en: TranslationSchema = {
       history: "Recent Keystrokes",
       snippet: "JavaScript Event Check",
       modifiers: "Modifiers",
+    },
+    pipeline: {
+      addStep: "Add Step",
+      presets: "Preset Recipes",
+      recipe: "Recipe Pipeline",
+      emptyRecipe: "Add one or more transform steps to build a live pipeline.",
+      stepPreview: "Step Output",
+    },
+    listCompare: {
+      listA: "List A (one item per line)",
+      listB: "List B (one item per line)",
+      intersection: "Intersection (A ∩ B)",
+      onlyA: "Only in A (A − B)",
+      onlyB: "Only in B (B − A)",
+      union: "Union (A ∪ B)",
+      symmetricDiff: "Symmetric Diff (A △ B)",
+    },
+    imageTools: {
+      dropTitle: "Drop or choose an image (PNG, JPEG, WebP)",
+      dropSubtitle: "Processed 100% locally in your browser using HTML5 Canvas",
+      format: "Output Format",
+      quality: "Quality",
+      maxWidth: "Max Width (px, 0 = original)",
+      downloadCompressed: "Download Output Image",
+    },
+    netRef: {
+      portsTab: "TCP / UDP Ports",
+      mimeTab: "MIME Types",
+      filterPlaceholder: "Search port number, service, extension, or MIME type...",
     },
   },
 };

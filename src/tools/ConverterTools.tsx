@@ -4,7 +4,7 @@ import dayjs from "dayjs";
 import { ArrowLeftRight, Clock } from "lucide-react";
 import { useI18n } from "../i18n";
 import { useToolInput } from "../context/ToolTransferContext";
-import { DualTransform, Output, StructuredTool, TextArea } from "../components/ToolChrome";
+import { CopyButton, DualTransform, Output, StructuredTool, TextArea } from "../components/ToolChrome";
 import {
   colorInfo,
   convertBase,
@@ -27,6 +27,15 @@ import {
   type ByteUnit,
   type EnvExportFormat,
 } from "../utils-tools";
+import {
+  generateColorShades,
+  jsonToToml,
+  parseHexRgb,
+  rgbToCmyk,
+  simulateColorBlindness,
+  tomlToJson,
+  wcagContrast,
+} from "../utils-pro";
 
 const baseOptions = [
   { value: "10", label: "Dec" },
@@ -290,39 +299,148 @@ export function UnitTool() {
 
 export function ColorConverterTool() {
   const [input, setInput] = useToolInput("color-converter", "#45f0d1");
+  const [bgHex, setBgHex] = useState("#0b0e0f");
   const result = useMemo(() => colorInfo(input), [input]);
 
+  const activeHex = result.ok ? result.value.css : "#45f0d1";
+  const rgb = useMemo(() => parseHexRgb(activeHex), [activeHex]);
+  const cmyk = rgb ? rgbToCmyk(rgb[0], rgb[1], rgb[2]) : "";
+  const contrast = useMemo(() => wcagContrast(activeHex, bgHex), [activeHex, bgHex]);
+  const shades = useMemo(() => generateColorShades(activeHex), [activeHex]);
+  const blindness = useMemo(() => simulateColorBlindness(activeHex), [activeHex]);
+
+  const fullOutput = result.ok
+    ? `${result.value.output}${cmyk ? `\nCMYK: ${cmyk}` : ""}`
+    : "";
+
   return (
-    <div className="tool-grid two">
-      <div className="options-block">
-        <div className="field-header">
-          <span>Color</span>
+    <div className="stacked-tool">
+      <div className="tool-grid two">
+        <div className="options-block">
+          <div className="field-header">
+            <span>Color</span>
+          </div>
+          <div className="options-container">
+            <div className="options-row">
+              <label className="field wide-field">
+                <span>HEX, RGB, or HSL</span>
+                <input
+                  value={input}
+                  onChange={(event) => setInput(event.target.value)}
+                  placeholder="#45f0d1, rgb(69,240,209), hsl(170,86%,61%)"
+                />
+              </label>
+              <label className="field" style={{ flex: "0 0 68px" }}>
+                <span>Picker</span>
+                <input
+                  type="color"
+                  value={activeHex}
+                  onChange={(event) => setInput(event.target.value.toUpperCase())}
+                  style={{ padding: 4, height: 44, cursor: "pointer" }}
+                />
+              </label>
+            </div>
+            <div className="color-preview" style={{ background: result.ok ? activeHex : "transparent" }} />
+          </div>
         </div>
-        <div className="options-container">
-          <div className="options-row">
-            <label className="field wide-field">
-              <span>HEX, RGB, or HSL</span>
-              <input
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                placeholder="#45f0d1, rgb(69,240,209), hsl(170,86%,61%)"
-              />
-            </label>
-            <label className="field" style={{ flex: "0 0 68px" }}>
-              <span>Picker</span>
+        <Output result={result.ok ? { ok: true, value: fullOutput } : result} />
+      </div>
+
+      {/* WCAG 2.1 Contrast Checker */}
+      <div className="options-panel">
+        <div className="field-header">
+          <span>WCAG 2.1 Contrast Checker</span>
+        </div>
+        <div className="options-row">
+          <label className="field" style={{ flex: "1 1 180px" }}>
+            <span>Foreground (Text)</span>
+            <input value={activeHex} readOnly />
+          </label>
+          <label className="field" style={{ flex: "1 1 180px" }}>
+            <span>Background</span>
+            <div style={{ display: "flex", gap: 8 }}>
+              <input value={bgHex} onChange={(e) => setBgHex(e.target.value)} placeholder="#0b0e0f" />
               <input
                 type="color"
-                value={result.ok ? result.value.css : "#45f0d1"}
-                onChange={(event) => setInput(event.target.value.toUpperCase())}
-                style={{ padding: 4, height: 44, cursor: "pointer" }}
+                value={parseHexRgb(bgHex) ? bgHex : "#0b0e0f"}
+                onChange={(e) => setBgHex(e.target.value)}
+                style={{ width: 48, padding: 4, height: 44, cursor: "pointer" }}
               />
-            </label>
-          </div>
-          <div className="color-preview" style={{ background: result.ok ? result.value.css : "transparent" }} />
+            </div>
+          </label>
+          {contrast.ok && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+              <span className="status-pill badge-neutral">Ratio {contrast.value.ratio}:1</span>
+              <span className={`status-pill ${contrast.value.aaNormal ? "badge-success" : "badge-danger"}`}>
+                AA Normal {contrast.value.aaNormal ? "PASS" : "FAIL"}
+              </span>
+              <span className={`status-pill ${contrast.value.aaLarge ? "badge-success" : "badge-danger"}`}>
+                AA Large {contrast.value.aaLarge ? "PASS" : "FAIL"}
+              </span>
+              <span className={`status-pill ${contrast.value.aaaNormal ? "badge-success" : "badge-danger"}`}>
+                AAA Normal {contrast.value.aaaNormal ? "PASS" : "FAIL"}
+              </span>
+            </div>
+          )}
+        </div>
+        <div className="contrast-sample-card" style={{ background: bgHex, color: activeHex }}>
+          <strong>Large Heading Preview (24px Bold)</strong>
+          <p>The quick brown fox jumps over the lazy dog — 14px body contrast test.</p>
         </div>
       </div>
-      <Output result={result.ok ? { ok: true, value: result.value.output } : result} />
+
+      {/* Shade Palette & Color Blindness Simulation */}
+      {shades.length > 0 && (
+        <div className="tool-grid two">
+          <div className="options-panel" style={{ marginBottom: 0 }}>
+            <div className="field-header">
+              <span>Shade Ramp (50 – 950)</span>
+            </div>
+            <div className="shade-ramp">
+              {shades.map((s) => (
+                <div key={s.step} className="shade-chip">
+                  <div className="shade-swatch" style={{ background: s.hex }} />
+                  <span>{s.step}</span>
+                  <code>{s.hex}</code>
+                  <CopyButton value={s.hex} />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="options-panel" style={{ marginBottom: 0 }}>
+            <div className="field-header">
+              <span>Color Blindness Simulation</span>
+            </div>
+            <div className="blindness-grid">
+              {blindness.map((item) => (
+                <div key={item.label} className="blindness-card">
+                  <div className="blindness-swatch" style={{ background: item.hex }} />
+                  <div>
+                    <strong>{item.label}</strong>
+                    <code>{item.hex}</code>
+                  </div>
+                  <CopyButton value={item.hex} />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+export function JsonTomlTool() {
+  return (
+    <DualTransform
+      toolId="json-toml"
+      titleA="JSON"
+      titleB="TOML"
+      sample={'{\n  "package": {\n    "name": "devutils",\n    "version": "1.0.0",\n    "local": true\n  },\n  "server": {\n    "host": "127.0.0.1",\n    "ports": [8080, 8443]\n  }\n}'}
+      toB={jsonToToml}
+      toA={tomlToJson}
+    />
   );
 }
 

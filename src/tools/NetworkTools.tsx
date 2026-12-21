@@ -31,6 +31,7 @@ import {
   parseCurlCommand,
   type HttpRequestState,
 } from "../utils-extra";
+import { COMMON_MIME_TYPES, COMMON_PORTS } from "../utils-pro";
 
 const dnsRecordOptions = ["A", "AAAA", "CNAME", "MX", "NS", "TXT", "SOA"].map((record) => ({
   value: record,
@@ -122,6 +123,80 @@ export function HttpStatusTool() {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/* =========================================================================
+ * Well-Known Ports & MIME Types Reference
+ * ========================================================================= */
+
+export function NetReferenceTool() {
+  const { t } = useI18n();
+  const [tab, setTab] = useState<"ports" | "mime">("ports");
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+
+  const ports = useMemo(
+    () => COMMON_PORTS.filter(([port, proto, name, desc]) => `${port} ${proto} ${name} ${desc}`.toLowerCase().includes(q)),
+    [q]
+  );
+
+  const mimes = useMemo(
+    () => COMMON_MIME_TYPES.filter(([ext, mime, desc]) => `${ext} ${mime} ${desc}`.toLowerCase().includes(q)),
+    [q]
+  );
+
+  return (
+    <div className="stacked-tool">
+      <div className="controls-panel horizontal">
+        <div className="option-item" style={{ maxWidth: 320 }}>
+          <Segmented
+            className="ant-control compact-segmented"
+            block
+            size="large"
+            value={tab}
+            onChange={(val) => setTab(val as "ports" | "mime")}
+            options={[
+              { value: "ports", label: t("toolDetails.netRef.portsTab") },
+              { value: "mime", label: t("toolDetails.netRef.mimeTab") },
+            ]}
+          />
+        </div>
+        <div className="search-box-wide" style={{ flex: 1, marginBottom: 0 }}>
+          <Search size={18} />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("toolDetails.netRef.filterPlaceholder")} />
+        </div>
+      </div>
+
+      {tab === "ports" ? (
+        <div className="reference-grid">
+          {ports.map(([port, proto, name, desc]) => (
+            <div key={`${port}-${name}`} className="reference-card">
+              <div className="reference-card-top">
+                <strong>:{port}</strong>
+                <span className="status-pill badge-neutral" style={{ padding: "2px 8px" }}>{proto}</span>
+                <CopyButton value={String(port)} />
+              </div>
+              <div className="reference-card-title">{name}</div>
+              <div className="reference-card-desc">{desc}</div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="reference-grid">
+          {mimes.map(([ext, mime, desc]) => (
+            <div key={`${ext}-${mime}`} className="reference-card">
+              <div className="reference-card-top">
+                <code>{ext}</code>
+                <CopyButton value={mime} />
+              </div>
+              <div className="reference-card-title" style={{ fontFamily: "var(--font-mono)", fontSize: "0.86rem" }}>{mime}</div>
+              <div className="reference-card-desc">{desc}</div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

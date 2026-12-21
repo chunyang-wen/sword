@@ -28,9 +28,11 @@ const lazyTool = <T extends Record<string, React.ComponentType<any>>>(
   exportName: keyof T
 ) => lazy(() => loader().then((mod) => ({ default: mod[exportName] })));
 
+const DataPipelineTool = lazyTool(() => import("./tools/GeneralTools"), "DataPipelineTool");
 const KeycodeInspectorTool = lazyTool(() => import("./tools/GeneralTools"), "KeycodeInspectorTool");
 
 const JsonYamlTool = lazyTool(() => import("./tools/ConverterTools"), "JsonYamlTool");
+const JsonTomlTool = lazyTool(() => import("./tools/ConverterTools"), "JsonTomlTool");
 const JsonCsvTool = lazyTool(() => import("./tools/ConverterTools"), "JsonCsvTool");
 const JsonXmlTool = lazyTool(() => import("./tools/ConverterTools"), "JsonXmlTool");
 const EnvConverterTool = lazyTool(() => import("./tools/ConverterTools"), "EnvConverterTool");
@@ -42,6 +44,7 @@ const ColorConverterTool = lazyTool(() => import("./tools/ConverterTools"), "Col
 
 const TextToolkitTool = lazyTool(() => import("./tools/TextTools"), "TextToolkitTool");
 const CaseConverterTool = lazyTool(() => import("./tools/TextTools"), "CaseConverterTool");
+const ListComparerTool = lazyTool(() => import("./tools/TextTools"), "ListComparerTool");
 const StringInspectorTool = lazyTool(() => import("./tools/TextTools"), "StringInspectorTool");
 const TextDiffTool = lazyTool(() => import("./tools/TextTools"), "TextDiffTool");
 const RegexTool = lazyTool(() => import("./tools/TextTools"), "RegexTool");
@@ -53,6 +56,7 @@ const WebFormatterTool = lazyTool(() => import("./tools/FormatterTools"), "WebFo
 const MarkdownPreviewTool = lazyTool(() => import("./tools/FormatterTools"), "MarkdownPreviewTool");
 const HtmlPreviewTool = lazyTool(() => import("./tools/FormatterTools"), "HtmlPreviewTool");
 const SvgTools = lazyTool(() => import("./tools/FormatterTools"), "SvgTools");
+const ImageTools = lazyTool(() => import("./tools/FormatterTools"), "ImageTools");
 const CronTool = lazyTool(() => import("./tools/FormatterTools"), "CronTool");
 
 const QrTool = lazyTool(() => import("./tools/EncoderTools"), "QrTool");
@@ -79,6 +83,7 @@ const IpLookupTool = lazyTool(() => import("./tools/NetworkTools"), "IpLookupToo
 const UrlParserBuilderTool = lazyTool(() => import("./tools/NetworkTools"), "UrlParserBuilderTool");
 const CidrCalculatorTool = lazyTool(() => import("./tools/NetworkTools"), "CidrCalculatorTool");
 const HttpStatusTool = lazyTool(() => import("./tools/NetworkTools"), "HttpStatusTool");
+const NetReferenceTool = lazyTool(() => import("./tools/NetworkTools"), "NetReferenceTool");
 const HttpRequestTool = lazyTool(() => import("./tools/NetworkTools"), "HttpRequestTool");
 
 const CliCheatsheetTool = lazyTool(() => import("./tools/CliTools"), "CliCheatsheetTool");
@@ -120,7 +125,27 @@ function App() {
   const selectedId = hash.match(/^#\/tools\/([^/?]+)/)?.[1] ?? "home";
   const selectedTool = selectedId === "home" ? undefined : toolById.get(selectedId);
   const { t, getToolTranslation, getCategoryTranslation, currentLocaleInfo } = useI18n();
-  const { favorites, recents, recordVisit } = useToolTransfer();
+  const { favorites, recents, recordVisit, openToolWithInput } = useToolTransfer();
+  const [clipboardBanner, setClipboardBanner] = useState<{ text: string; matches: ReturnType<typeof detectInputTools> } | null>(null);
+  const [clipboardEmptyNotice, setClipboardEmptyNotice] = useState(false);
+
+  const inspectClipboard = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      const matches = detectInputTools(text);
+      if (matches.length > 0) {
+        setClipboardBanner({ text, matches });
+        setClipboardEmptyNotice(false);
+      } else {
+        setClipboardBanner(null);
+        setClipboardEmptyNotice(true);
+        window.setTimeout(() => setClipboardEmptyNotice(false), 2600);
+      }
+    } catch {
+      setClipboardEmptyNotice(true);
+      window.setTimeout(() => setClipboardEmptyNotice(false), 2600);
+    }
+  };
 
   useEffect(() => {
     localStorage.setItem("theme", theme);
@@ -213,6 +238,38 @@ function App() {
             </div>
           </div>
           <LanguageDropdown />
+          <div className="sidebar-quick-bar">
+            <button type="button" className="clipboard-inspect-btn" onClick={inspectClipboard}>
+              <Sparkles size={14} />
+              <span>{t("common.inspectClipboard")}</span>
+            </button>
+          </div>
+          {clipboardEmptyNotice && <div className="clipboard-hint-mini">{t("common.clipboardEmpty")}</div>}
+          {clipboardBanner && (
+            <div className="clipboard-detect-popover">
+              {clipboardBanner.matches.slice(0, 3).map((m) => {
+                const tool = toolById.get(m.toolId);
+                if (!tool) return null;
+                return (
+                  <button
+                    key={m.toolId}
+                    type="button"
+                    className="clipboard-detect-item"
+                    onClick={() => {
+                      openToolWithInput(tool.id, clipboardBanner.text);
+                      setClipboardBanner(null);
+                    }}
+                  >
+                    <tool.icon size={15} />
+                    <span>
+                      <strong>{getToolTranslation(tool.id).title}</strong>
+                      <small>{m.reason}</small>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <label className="search-box">
             <Search size={16} />
             <input
@@ -519,8 +576,10 @@ function ToolPage({ tool }: { tool: ToolDefinition }) {
 
 function ToolSwitch({ id }: { id: string }) {
   switch (id) {
+    case "data-pipeline": return <DataPipelineTool />;
     case "keycode-inspector": return <KeycodeInspectorTool />;
     case "json-yaml": return <JsonYamlTool />;
+    case "json-toml": return <JsonTomlTool />;
     case "json-csv": return <JsonCsvTool />;
     case "json-xml": return <JsonXmlTool />;
     case "env-converter": return <EnvConverterTool />;
@@ -531,6 +590,7 @@ function ToolSwitch({ id }: { id: string }) {
     case "color-converter": return <ColorConverterTool />;
     case "text-toolkit": return <TextToolkitTool />;
     case "case-converter": return <CaseConverterTool />;
+    case "list-comparer": return <ListComparerTool />;
     case "string-inspector": return <StringInspectorTool />;
     case "text-diff": return <TextDiffTool />;
     case "regex-matching": return <RegexTool />;
@@ -541,6 +601,7 @@ function ToolSwitch({ id }: { id: string }) {
     case "markdown-preview": return <MarkdownPreviewTool />;
     case "html-preview": return <HtmlPreviewTool />;
     case "svg-tools": return <SvgTools />;
+    case "image-tools": return <ImageTools />;
     case "cron-job-parser": return <CronTool />;
     case "qr-coder": return <QrTool />;
     case "url-coder": return <UrlCoderTool />;
@@ -564,6 +625,7 @@ function ToolSwitch({ id }: { id: string }) {
     case "url-parser-builder": return <UrlParserBuilderTool />;
     case "cidr-calculator": return <CidrCalculatorTool />;
     case "http-status-codes": return <HttpStatusTool />;
+    case "net-reference": return <NetReferenceTool />;
     case "cli-builder": return <HttpRequestTool />;
     case "cli-cheatsheet": return <CliCheatsheetTool />;
     case "cli-command-builder": return <CliCommandBuilderTool />;

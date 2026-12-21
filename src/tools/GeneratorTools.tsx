@@ -17,6 +17,7 @@ import {
   type Result,
 } from "../utils";
 import { shellQuote } from "../utils-extra";
+import { analyzePassword, inspectId } from "../utils-pro";
 
 /* =========================================================================
  * Hash Generator (MD5, CRC32, SHA-1/256/384/512, HMAC, File Drop)
@@ -136,48 +137,85 @@ export function HashTool() {
 
 export function UuidTool() {
   const { t } = useI18n();
+  const [transferred] = useToolInput("uuid-generator", "");
+  const [tab, setTab] = useState<"generate" | "inspect">(() => (transferred.trim() ? "inspect" : "generate"));
+  const [inspectInput, setInspectInput] = useState(() => transferred || uuidList(1, false, "uuidv7"));
   const [kind, setKind] = useState<IdKind>("uuidv4");
   const [count, setCount] = useState(5);
   const [upper, setUpper] = useState(false);
   const [nonce, setNonce] = useState(0);
   const value = useMemo(() => uuidList(count, upper, kind), [count, upper, kind, nonce]);
+  const inspected = useMemo(() => inspectId(inspectInput), [inspectInput]);
+
+  useEffect(() => {
+    if (transferred.trim()) {
+      setInspectInput(transferred);
+      setTab("inspect");
+    }
+  }, [transferred]);
 
   return (
-    <div className="tool-grid two">
-      <div className="options-block">
-        <div className="field-header">
-          <span>{t("common.options")}</span>
-        </div>
-        <div className="options-container">
-          <label className="field">
-            <span>Format</span>
-            <Segmented
-              className="ant-control compact-segmented"
-              block
-              size="large"
-              value={kind}
-              onChange={(val) => setKind(val as IdKind)}
-              options={[
-                { value: "uuidv4", label: "UUID v4" },
-                { value: "uuidv7", label: "UUID v7" },
-                { value: "ulid", label: "ULID" },
-                { value: "nanoid", label: "NanoID" },
-              ]}
-            />
-          </label>
-          <Stepper label={t("common.count")} value={count} onChange={setCount} min={1} max={100} />
-          {kind !== "nanoid" && (
-            <label className="checkbox-field">
-              <input type="checkbox" checked={upper} onChange={(e) => setUpper(e.target.checked)} />
-              <span>{t("common.uppercase")}</span>
-            </label>
-          )}
-          <button type="button" className="primary-action" onClick={() => setNonce((current) => current + 1)}>
-            <RotateCcw size={15} /> {t("common.regenerate")}
-          </button>
-        </div>
+    <div className="stacked-tool">
+      <div className="segmented wide">
+        <button type="button" className={tab === "generate" ? "selected" : ""} onClick={() => setTab("generate")}>
+          {t("common.generate")}
+        </button>
+        <button type="button" className={tab === "inspect" ? "selected" : ""} onClick={() => setTab("inspect")}>
+          Inspect / Decode
+        </button>
       </div>
-      <Output result={{ ok: true, value }} />
+
+      {tab === "generate" ? (
+        <div className="tool-grid two">
+          <div className="options-block">
+            <div className="field-header">
+              <span>{t("common.options")}</span>
+            </div>
+            <div className="options-container">
+              <label className="field">
+                <span>Format</span>
+                <Segmented
+                  className="ant-control compact-segmented"
+                  block
+                  size="large"
+                  value={kind}
+                  onChange={(val) => setKind(val as IdKind)}
+                  options={[
+                    { value: "uuidv4", label: "UUID v4" },
+                    { value: "uuidv7", label: "UUID v7" },
+                    { value: "ulid", label: "ULID" },
+                    { value: "nanoid", label: "NanoID" },
+                  ]}
+                />
+              </label>
+              <Stepper label={t("common.count")} value={count} onChange={setCount} min={1} max={100} />
+              {kind !== "nanoid" && (
+                <label className="checkbox-field">
+                  <input type="checkbox" checked={upper} onChange={(e) => setUpper(e.target.checked)} />
+                  <span>{t("common.uppercase")}</span>
+                </label>
+              )}
+              <button type="button" className="primary-action" onClick={() => setNonce((current) => current + 1)}>
+                <RotateCcw size={15} /> {t("common.regenerate")}
+              </button>
+            </div>
+          </div>
+          <Output result={{ ok: true, value }} />
+        </div>
+      ) : (
+        <div className="tool-grid two">
+          <TextArea
+            label="UUID or ULID"
+            value={inspectInput}
+            setValue={setInspectInput}
+            placeholder="Paste any UUID v1/v4/v7 or ULID to extract version, variant, and timestamp"
+          />
+          <Output
+            label="Decoded Metadata"
+            result={inspected.ok ? { ok: true, value: JSON.stringify(inspected.value, null, 2) } : inspected}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -251,6 +289,7 @@ export function PasswordTool() {
   const [count, setCount] = useState(1);
   const [sets, setSets] = useState({ lower: true, upper: true, digits: true, symbols: true });
   const [nonce, setNonce] = useState(0);
+  const [customTest, setCustomTest] = useState("");
 
   const result = useMemo<Result<string>>(() => {
     const rows: string[] = [];
@@ -262,29 +301,63 @@ export function PasswordTool() {
     return { ok: true, value: rows.join("\n") };
   }, [count, length, sets, nonce]);
 
+  const sampleToAnalyze = customTest || (result.ok ? result.value.split("\n")[0] || "" : "");
+  const analysis = useMemo(() => analyzePassword(sampleToAnalyze), [sampleToAnalyze]);
+  const badgeClass =
+    analysis.score === "Very Strong" || analysis.score === "Strong"
+      ? "badge-success"
+      : analysis.score === "Fair"
+        ? "badge-warning"
+        : "badge-danger";
+
   return (
-    <div className="tool-grid two">
-      <div className="options-block">
-        <div className="field-header">
-          <span>{t("common.options")}</span>
-        </div>
-        <div className="options-container">
-          <Stepper label={t("common.length")} value={length} onChange={setLength} min={4} max={256} />
-          <Stepper label={t("common.count")} value={count} onChange={setCount} min={1} max={100} />
-          <div className="checkbox-group">
-            {(Object.keys(sets) as Array<keyof typeof sets>).map((key) => (
-              <label key={key} className="checkbox-field">
-                <input type="checkbox" checked={sets[key]} onChange={(e) => setSets({ ...sets, [key]: e.target.checked })} />
-                <span>{key.charAt(0).toUpperCase() + key.slice(1)}</span>
-              </label>
-            ))}
+    <div className="stacked-tool">
+      <div className="tool-grid two">
+        <div className="options-block">
+          <div className="field-header">
+            <span>{t("common.options")}</span>
           </div>
-          <button type="button" className="primary-action" onClick={() => setNonce((current) => current + 1)}>
-            <RotateCcw size={15} /> {t("common.regenerate")}
-          </button>
+          <div className="options-container">
+            <Stepper label={t("common.length")} value={length} onChange={setLength} min={4} max={256} />
+            <Stepper label={t("common.count")} value={count} onChange={setCount} min={1} max={100} />
+            <div className="checkbox-group">
+              {(Object.keys(sets) as Array<keyof typeof sets>).map((key) => (
+                <label key={key} className="checkbox-field">
+                  <input type="checkbox" checked={sets[key]} onChange={(e) => setSets({ ...sets, [key]: e.target.checked })} />
+                  <span>{key.charAt(0).toUpperCase() + key.slice(1)}</span>
+                </label>
+              ))}
+            </div>
+            <button type="button" className="primary-action" onClick={() => setNonce((current) => current + 1)}>
+              <RotateCcw size={15} /> {t("common.regenerate")}
+            </button>
+          </div>
+        </div>
+        <Output result={result} />
+      </div>
+
+      <div className="options-panel">
+        <div className="field-header">
+          <span>Strength & Entropy Analyzer (Local)</span>
+        </div>
+        <div className="options-row">
+          <label className="field wide-field">
+            <span>Test any password (leave blank to analyze generated password)</span>
+            <input
+              type="text"
+              value={customTest}
+              onChange={(e) => setCustomTest(e.target.value)}
+              placeholder="Type a password to estimate entropy..."
+            />
+          </label>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+            <span className={`status-pill ${badgeClass}`}>{analysis.score}</span>
+            <span className="status-pill badge-neutral">{analysis.entropyBits} bits</span>
+            <span className="status-pill badge-neutral">Pool: {analysis.poolSize}</span>
+            <span className="status-pill badge-neutral">Offline Crack: {analysis.crackTimeOffline}</span>
+          </div>
         </div>
       </div>
-      <Output result={result} />
     </div>
   );
 }

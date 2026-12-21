@@ -12,6 +12,8 @@ export const zhCN: TranslationSchema = {
     pinFavorite: "添加到收藏",
     unpinFavorite: "取消收藏",
     sendToTool: "发送到...",
+    inspectClipboard: "检测剪贴板",
+    clipboardEmpty: "剪贴板中未检测到可识别的格式。",
     paste: "粘贴",
     sample: "示例",
     loadFile: "加载文件",
@@ -91,6 +93,10 @@ export const zhCN: TranslationSchema = {
       title: "基础信息",
       subtitle: "查看 IP、地理位置、浏览器及设备软硬件信息",
     },
+    "data-pipeline": {
+      title: "数据流水线",
+      subtitle: "类似 CyberChef 的本地多步编排工具，串联解码/压缩/格式化操作",
+    },
     "keycode-inspector": {
       title: "键盘事件检查器",
       subtitle: "按下任意按键实时查看 event.key、code、keyCode 与修饰键状态",
@@ -98,6 +104,22 @@ export const zhCN: TranslationSchema = {
     "json-yaml": {
       title: "JSON ⇄ YAML",
       subtitle: "在 JSON 与 YAML 数据格式之间相互转换",
+    },
+    "json-toml": {
+      title: "JSON ⇄ TOML",
+      subtitle: "双向转换 Cargo.toml、pyproject.toml 与 JSON 配置",
+    },
+    "list-comparer": {
+      title: "列表集合对比",
+      subtitle: "计算两组列表的交集、差集、并集与对称差集",
+    },
+    "image-tools": {
+      title: "本地图片压缩转换",
+      subtitle: "基于 Canvas 纯本地缩放、转换 PNG/JPEG/WebP 与压缩体积",
+    },
+    "net-reference": {
+      title: "端口与 MIME 速查",
+      subtitle: "常用 TCP/UDP 服务端口与文件 MIME 类型速查表",
     },
     "json-xml": {
       title: "JSON ⇄ XML",
@@ -552,6 +574,35 @@ export const zhCN: TranslationSchema = {
       history: "最近按键记录",
       snippet: "JavaScript 按键判断代码",
       modifiers: "修饰键状态",
+    },
+    pipeline: {
+      addStep: "添加步骤",
+      presets: "常用预设",
+      recipe: "转换步骤流水线",
+      emptyRecipe: "添加一个或多个步骤，构建实时本地数据流水线。",
+      stepPreview: "中间结果",
+    },
+    listCompare: {
+      listA: "列表 A（每行一项）",
+      listB: "列表 B（每行一项）",
+      intersection: "交集 (A ∩ B)",
+      onlyA: "仅在 A 中 (A − B)",
+      onlyB: "仅在 B 中 (B − A)",
+      union: "并集 (A ∪ B)",
+      symmetricDiff: "对称差集 (A △ B)",
+    },
+    imageTools: {
+      dropTitle: "拖拽或选择图片（PNG / JPEG / WebP）",
+      dropSubtitle: "使用 HTML5 Canvas 在浏览器本地处理，绝不上传服务器",
+      format: "输出格式",
+      quality: "压缩质量",
+      maxWidth: "最大宽度（px，0 表示保持原尺寸）",
+      downloadCompressed: "下载处理后的图片",
+    },
+    netRef: {
+      portsTab: "TCP / UDP 端口",
+      mimeTab: "MIME 类型",
+      filterPlaceholder: "搜索端口号、服务名、文件扩展名或 MIME 类型...",
     },
   },
 };

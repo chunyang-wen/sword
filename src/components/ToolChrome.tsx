@@ -87,8 +87,10 @@ export function CopyButton({ value, title }: { value: string; title?: string }) 
 }
 
 const CHAIN_TARGETS = [
+  "data-pipeline",
   "json-formatter",
   "json-yaml",
+  "json-toml",
   "json-csv",
   "json-xml",
   "env-converter",
@@ -100,6 +102,7 @@ const CHAIN_TARGETS = [
   "jwt-decoder",
   "hash-generator",
   "text-toolkit",
+  "list-comparer",
   "string-inspector",
   "text-diff",
   "hex-ascii",

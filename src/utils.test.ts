@@ -82,6 +82,20 @@ import {
   processSvg,
   xmlToJson,
 } from "./utils-tools";
+import {
+  analyzePassword,
+  compareLists,
+  executePipeline,
+  generateColorShades,
+  inspectId,
+  jsonToJsonSchema,
+  jsonToPydantic,
+  jsonToRustSerde,
+  jsonToToml,
+  simulateColorBlindness,
+  tomlToJson,
+  wcagContrast,
+} from "./utils-pro";
 
 describe("formatJson", () => {
   it("pretty prints JSON", () => {
@@ -571,5 +585,81 @@ describe("additional developer tools", () => {
     expect(detectInputTools('<svg viewBox="0 0 10 10"></svg>')[0]?.toolId).toBe("svg-tools");
     expect(detectInputTools("PORT=3000\nNODE_ENV=dev")[0]?.toolId).toBe("env-converter");
     expect(detectInputTools("devutils-aes-v1:AAAA")[0]?.toolId).toBe("aes-crypto");
+    expect(detectInputTools("[package]\nname = \"demo\"")[0]?.toolId).toBe("json-toml");
+  });
+});
+
+describe("pro local-first tools", () => {
+  it("round-trips JSON <-> TOML", () => {
+    const toml = jsonToToml('{"package":{"name":"devutils","version":"1.0.0","enabled":true},"ports":[80,443]}');
+    expect(toml.ok).toBe(true);
+    if (toml.ok) {
+      expect(toml.value).toContain("[package]");
+      const back = tomlToJson(toml.value);
+      expect(back.ok && JSON.parse(back.value)).toEqual({
+        package: { name: "devutils", version: "1.0.0", enabled: true },
+        ports: [80, 443],
+      });
+    }
+  });
+
+  it("compares two lists with set operations", () => {
+    const res = compareLists("a\nb\nc", "b\nc\nd", { sort: true });
+    expect(res.intersection).toEqual(["b", "c"]);
+    expect(res.onlyLeft).toEqual(["a"]);
+    expect(res.onlyRight).toEqual(["d"]);
+    expect(res.union).toEqual(["a", "b", "c", "d"]);
+    expect(res.symmetricDiff).toEqual(["a", "d"]);
+  });
+
+  it("inspects UUID v7 and ULID timestamps", () => {
+    const v7 = generateUuidV7();
+    const infoV7 = inspectId(v7);
+    expect(infoV7.ok && infoV7.value.type).toBe("UUID v7");
+    expect(infoV7.ok && typeof infoV7.value.timestampIso).toBe("string");
+
+    const ulid = generateUlid();
+    const infoUlid = inspectId(ulid);
+    expect(infoUlid.ok && infoUlid.value.type).toBe("ULID");
+    expect(infoUlid.ok && typeof infoUlid.value.timestampIso).toBe("string");
+  });
+
+  it("analyzes password strength and entropy", () => {
+    const weak = analyzePassword("123456");
+    expect(weak.score).toBe("Very Weak");
+    const strong = analyzePassword("Correct-Horse-Battery-99!#");
+    expect(strong.score).toBe("Very Strong");
+    expect(strong.entropyBits).toBeGreaterThan(100);
+  });
+
+  it("computes WCAG 2.1 contrast, shades, and color blindness", () => {
+    const contrast = wcagContrast("#FFFFFF", "#000000");
+    expect(contrast).toEqual({
+      ok: true,
+      value: { ratio: 21, aaNormal: true, aaLarge: true, aaaNormal: true, aaaLarge: true },
+    });
+    expect(generateColorShades("#45f0d1")).toHaveLength(11);
+    expect(simulateColorBlindness("#45f0d1")).toHaveLength(4);
+  });
+
+  it("generates JSON Schema, Pydantic, and Rust Serde models", () => {
+    const sample = '{"user_name":"Ada","age":36,"active":true}';
+    const schema = jsonToJsonSchema(sample, "User");
+    expect(schema.ok && schema.value).toContain("json-schema.org/draft/2020-12/schema");
+    const py = jsonToPydantic(sample, "User");
+    expect(py.ok && py.value).toContain("class User(BaseModel):");
+    const rust = jsonToRustSerde(sample, "User");
+    expect(rust.ok && rust.value).toContain("pub struct User");
+  });
+
+  it("executes multi-step CyberChef-style data pipelines", async () => {
+    const encoded = encodeURIComponent(base64Encode('{"a":1,"b":2}'));
+    const res = await executePipeline(encoded, [
+      { id: "1", op: "url-decode", enabled: true },
+      { id: "2", op: "base64-decode", enabled: true },
+      { id: "3", op: "json-path", arg: "$.b", enabled: true },
+    ]);
+    expect(res.final).toEqual({ ok: true, value: "2" });
+    expect(res.trace).toHaveLength(3);
   });
 });

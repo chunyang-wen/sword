@@ -761,6 +761,12 @@ export function detectInputTools(input: string): ToolSuggestion[] {
   if (/^devutils-aes-v1:/.test(trimmed)) {
     add("aes-crypto", "AES-256-GCM Encrypted Token", 100);
   }
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed) || /^[0-9A-HJKMNP-TV-Z]{26}$/.test(trimmed)) {
+    add("uuid-generator", "UUID / ULID Inspector", 95);
+  }
+  if (/^\[[a-zA-Z0-9_.-]+\]\s*$/m.test(trimmed) && /^[a-zA-Z0-9_.-]+\s*=\s*/m.test(trimmed)) {
+    add("json-toml", "TOML configuration", 91);
+  }
   if (/^[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]*$/.test(trimmed)) {
     add("jwt-decoder", "JSON Web Token (JWT)", 98);
   }

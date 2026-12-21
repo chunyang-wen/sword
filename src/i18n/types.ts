@@ -23,6 +23,8 @@ export interface TranslationSchema {
     pinFavorite: string;
     unpinFavorite: string;
     sendToTool: string;
+    inspectClipboard: string;
+    clipboardEmpty: string;
     paste: string;
     sample: string;
     loadFile: string;
@@ -356,6 +358,35 @@ export interface TranslationSchema {
       history: string;
       snippet: string;
       modifiers: string;
+    };
+    pipeline: {
+      addStep: string;
+      presets: string;
+      recipe: string;
+      emptyRecipe: string;
+      stepPreview: string;
+    };
+    listCompare: {
+      listA: string;
+      listB: string;
+      intersection: string;
+      onlyA: string;
+      onlyB: string;
+      union: string;
+      symmetricDiff: string;
+    };
+    imageTools: {
+      dropTitle: string;
+      dropSubtitle: string;
+      format: string;
+      quality: string;
+      maxWidth: string;
+      downloadCompressed: string;
+    };
+    netRef: {
+      portsTab: string;
+      mimeTab: string;
+      filterPlaceholder: string;
     };
   };
 }
