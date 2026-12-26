@@ -121,11 +121,10 @@ export function JsonWorkbenchTool() {
   return (
     <div className="stacked-tool">
       <div className="options-panel horizontal-wrap">
-        <div className="option-item">
+        <div className="option-item segmented-auto">
           <span className="option-label">Mode</span>
           <Segmented
-            className="ant-control compact-segmented"
-            block
+            className="ant-control"
             size="large"
             value={mode}
             onChange={(val) => setMode(val as "format" | "tree" | "path" | "types")}
@@ -155,7 +154,7 @@ export function JsonWorkbenchTool() {
                 ]}
               />
             </label>
-            <label className="checkbox-field" style={{ alignSelf: "center", paddingTop: 18 }}>
+            <label className="checkbox-field" style={{ alignSelf: "flex-end", minHeight: 44 }}>
               <input type="checkbox" checked={sortKeys} onChange={(e) => setSortKeys(e.target.checked)} />
               <span>{t("toolDetails.json.sortKeys")}</span>
             </label>

@@ -920,29 +920,58 @@ input[type="checkbox"]:focus-visible { outline: 0; box-shadow: var(--focus); }
 :is(.controls-panel, .options-panel, .options-container) .ant-control.ant-segmented .ant-segmented-item-label,
 :is(.controls-panel, .options-panel, .options-container) .ant-control.ant-picker .ant-picker-suffix,
 :is(.controls-panel, .options-panel, .options-container) .ant-control.ant-select .ant-select-arrow { color: var(--text); }
-:is(.controls-panel, .options-panel, .options-container) .ant-control.ant-segmented { padding: 4px; border-radius: var(--radius); }
+:is(.controls-panel, .options-panel, .options-container) .ant-control.ant-segmented {
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+:is(.controls-panel, .options-panel, .options-container) .ant-control.ant-segmented:not(.ant-segmented-block) {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+:is(.controls-panel, .options-panel, .options-container) .ant-control.ant-segmented:not(.ant-segmented-block)::-webkit-scrollbar {
+  display: none;
+}
+:is(.controls-panel, .options-panel, .options-container) .ant-control.ant-segmented:not(.ant-segmented-block) .ant-segmented-group {
+  width: max-content;
+  min-width: 100%;
+}
 :is(.controls-panel, .options-panel, .options-container) .ant-control.ant-segmented.compact-segmented { max-width: 460px; }
 :is(.controls-panel, .options-panel, .options-container) .ant-control.ant-segmented .ant-segmented-group { gap: 4px; }
 :is(.controls-panel, .options-panel, .options-container) .ant-control.ant-segmented .ant-segmented-item {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   border-radius: var(--radius-small);
   min-height: 34px;
-  min-width: 76px;
+}
+:is(.controls-panel, .options-panel, .options-container) .ant-control.ant-segmented.ant-segmented-block .ant-segmented-item {
+  min-width: 0;
+}
+:is(.controls-panel, .options-panel, .options-container) .ant-control.ant-segmented:not(.ant-segmented-block) .ant-segmented-item {
+  flex: 0 0 auto;
 }
 :is(.controls-panel, .options-panel, .options-container) .ant-control.ant-segmented .ant-segmented-item-label {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
   width: 100%;
   min-height: 34px;
-  padding: 0 12px;
-  line-height: 1;
+  line-height: 34px;
+  padding: 0 14px;
+  font-size: 0.88rem;
+  font-weight: 600;
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-:is(.controls-panel, .options-panel, .options-container) .ant-control.ant-segmented .ant-segmented-item-selected { background: var(--primary); }
-:is(.controls-panel, .options-panel, .options-container) .ant-control.ant-segmented .ant-segmented-item-selected .ant-segmented-item-label { color: var(--primary-on); font-weight: 800; }
+:is(.controls-panel, .options-panel, .options-container) .ant-control.ant-segmented .ant-segmented-thumb,
+:is(.controls-panel, .options-panel, .options-container) .ant-control.ant-segmented .ant-segmented-item-selected {
+  background: var(--primary);
+  border-radius: var(--radius-small);
+}
+:is(.controls-panel, .options-panel, .options-container) .ant-control.ant-segmented .ant-segmented-item-selected .ant-segmented-item-label {
+  color: var(--primary-on);
+  font-weight: 700;
+}
 :is(.controls-panel, .options-panel, .options-container) .ant-control.ant-select:not(.ant-select-show-search) input.ant-select-input {
   width: 1px !important;
   min-height: 0;
@@ -1111,7 +1140,8 @@ input[type="checkbox"]:focus-visible { outline: 0; box-shadow: var(--focus); }
 
 .options-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; width: 100%; }
 .options-row > .field { flex: 1 1 160px; }
-.option-item { display: flex; flex-direction: column; gap: 9px; flex: 1 1 240px; }
+.option-item { display: flex; flex-direction: column; gap: 9px; flex: 1 1 240px; min-width: 0; }
+.option-item.segmented-auto { flex: 0 1 auto; max-width: 100%; }
 .checkbox-group { display: flex; flex-wrap: wrap; gap: 13px; width: 100%; margin-top: 4px; }
 .checkbox-field { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; color: var(--muted); font-weight: 600; font-size: 0.9rem; user-select: none; }
 .checkbox-field:hover { color: var(--text); }
